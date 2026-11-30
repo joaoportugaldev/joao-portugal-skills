@@ -27,28 +27,34 @@ node .agents/skills/module-aggregate/scripts/create-aggregate.js --module ordens
 
 ## Estrutura gerada
 
-- `src/<agregado>/model/<agregado>.entity.ts` usa `Entidade` do pacote compartilhado.
-- `src/<agregado>/dto/<agregado>.dto.ts` declara `interface <Agregado>DTO extends <Agregado>Props {}`, com import somente de tipo.
-- `src/<agregado>/provider/<agregado>.repository.ts` declara a porta.
-- `src/<agregado>/usecases/*.usecase.ts` usa `CasoDeUso` e `executar`.
-- `test/<agregado>/*.usecase.test.ts` usa o repositório em memória de `test/<agregado>/mock/`.
-- Os barrels locais expõem os símbolos aos consumidores internos. O `src/index.ts` do pacote acrescenta o export do DTO pelo barrel do agregado e preserva os exports existentes.
+Para um agregado `pedido`:
+
+- `src/pedido/model/pedido.entity.ts`: `PedidoProps extends EntityProps` e a classe `Pedido extends Entity`, com construtor privado, `static tryCreate` devolvendo `Result` e `static toDTO`.
+- `src/pedido/dto/pedido.dto.ts`: `PedidoDTO`, o DTO principal, que estende as props da entidade com identidade e datas de auditoria obrigatórias.
+- `src/pedido/provider/pedido.repository.ts`: `PedidoRepository`, com `findById` devolvendo o DTO e comandos recebendo o DTO.
+- `src/pedido/use-case/*.use-case.ts`: classes `XxxUseCase implements UseCase<XxxIn, XxxOut>` com método `execute` devolvendo `Result`.
+- `src/pedido/mock/in-memory-pedido.repository.ts`: `PedidoRepositoryEmMemoria`, que implementa a porta real e guarda DTOs.
+- `src/pedido/mock/pedido.builder.ts`: `PedidoBuilder`, com `criar()`, `comId()`, `semId()`, `agora()` e `dto()`.
+- `test/pedido/use-case/*.use-case.test.ts`: espelham `src/pedido/use-case/` e usam o repositório em memória e o builder.
+- Se o pacote tem `src/testing/index.ts`, o gerador acrescenta ali os exports do repositório em memória e do builder. Se não tem, ele avisa e não cria a entrada.
+- Os barrels locais expõem os símbolos. O `src/index.ts` do pacote ganha o export do agregado e preserva os exports existentes.
 
 ## Modos
 
-- `example` gera criar e seu teste.
-- `crud` gera criar, atualizar, excluir e obter por ID, com um teste para cada operação.
+- `example` gera `criar-pedido` e seu teste. O repositório tem `findById` e `create`.
+- `crud` gera `criar`, `atualizar`, `excluir` e `obter-pedido-por-id`, com um teste para cada um. O repositório tem `findById`, `create`, `update` e `delete`. `obter-pedido-por-id` é um caso de uso de leitura e usa a consulta `BuscarPedidoPorIdQuery`, não o repositório.
 
 ## Convenções e limites
 
-- Use arquivos em kebab-case, classes em PascalCase e nomes de operação em português.
-- O DTO correspondente à entidade principal do agregado herda diretamente de suas Props, sem redeclarar ou acrescentar propriedades. Declare `<Agregado>Props extends EntidadeProps` na entidade e use esse tipo na base `Entidade`. Contratos de projeções ou operações específicas podem ter DTOs próprios.
+- Use arquivos em kebab-case, classes em PascalCase e nomes de operação no idioma do domínio.
+- O que atravessa uma porta é dado: os casos de uso gerados gravam `Entidade.toDTO(entidade)` e reconstroem a entidade com `tryCreate` a partir do DTO lido. Siga `../skills-standards.md`, seções 4.2 a 4.9.
 - O nome do pacote compartilhado vem de `packages/shared/package.json`.
 - O gerador recusa um pacote sem `src/index.ts`, um agregado existente ou um modo ausente.
-- A estrutura contém apenas a identidade e operações ilustrativas. Regras de negócio, permissões, adaptadores e migrations pertencem à implementação solicitada.
+- A estrutura contém apenas a identidade e operações ilustrativas. Campos, regras de negócio, permissões, adaptadores do backend e migrations pertencem à implementação solicitada.
 
 ## Recursos internos
 
 - `scripts/create-aggregate.js` lê os templates e gera os arquivos.
-- `assets/common/` contém DTO, entidade, porta, barrels e repositório em memória.
-- `assets/use-case/{crud,example}/` e `assets/test/{crud,example}/` contêm os templates por modo.
+- `assets/src/` contém os templates de entidade, DTO, portas, casos de uso e barrels.
+- `assets/src/mock/` contém os templates do repositório em memória e do builder.
+- `assets/test/` contém os templates de teste.

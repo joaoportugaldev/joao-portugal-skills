@@ -6,10 +6,10 @@ const { parseArgs } = require('node:util')
 
 const usage = 'node <SKILLS_DIR>/module-aggregate/scripts/create-aggregate.js --module <pacote> --aggregate <agregado> --mode <crud|example>'
 const operations = [
-  { key: 'create', method: 'criar', input: 'entidade: __CLASS__', output: 'void', body: 'this.registros.set(entidade.id.valor, entidade);', filename: name => `criar-${name}` },
-  { key: 'update', method: 'atualizar', input: 'entidade: __CLASS__', output: 'void', body: 'this.registros.set(entidade.id.valor, entidade);', filename: name => `atualizar-${name}` },
-  { key: 'delete', method: 'excluir', input: 'id: string', output: 'void', body: 'this.registros.delete(id);', filename: name => `excluir-${name}` },
-  { key: 'find-by-id', method: 'obterPorId', input: 'id: string', output: '__CLASS__ | null', body: 'return this.registros.get(id) ?? null;', filename: name => `obter-${name}-por-id` },
+  { key: 'create', filename: name => `criar-${name}`, exports: cls => [`Criar${cls}UseCase`, `Criar${cls}In`] },
+  { key: 'update', filename: name => `atualizar-${name}`, exports: cls => [`Atualizar${cls}UseCase`, `Atualizar${cls}In`] },
+  { key: 'delete', filename: name => `excluir-${name}`, exports: cls => [`Excluir${cls}UseCase`, `Excluir${cls}In`] },
+  { key: 'find-by-id', filename: name => `obter-${name}-por-id`, exports: cls => [`Obter${cls}PorIdUseCase`, `Obter${cls}PorIdIn`] },
 ]
 
 async function main() {
@@ -55,18 +55,57 @@ async function main() {
     throw new Error('Nome inválido em packages/shared/package.json.')
   }
 
-  const selected = mode === 'crud' ? operations : [operations[0]]
-  const mockOperations = mode === 'crud' ? operations : [operations[0], operations[3]]
-  const signature = op => `${op.method}(${op.input}): Promise<${op.output}>`
+  const crud = mode === 'crud'
+  const selected = crud ? operations : [operations[0]]
+  const className = name.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join('')
+  const variable = className[0].toLowerCase() + className.slice(1)
   const replacements = {
     __NAME__: name,
-    __CLASS__: name.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join(''),
+    __CLASS__: className,
+    __VAR__: variable,
     __SHARED_PACKAGE__: manifest.name,
   }
   const sections = {
-    __METHODS__: selected.map(op => `  ${signature(op)};`).join('\n'),
-    __MOCK_METHODS__: mockOperations.map(op => `  async ${signature(op)} {\n    ${op.body}\n  }`).join('\n\n'),
-    __EXPORTS__: selected.map(op => `export * from "./${op.filename(name)}.usecase";`).join('\n'),
+    __CRUD_METHODS__: crud
+      ? [
+          `  /** Falha quando o registro não existe. */`,
+          `  update(${variable}: ${className}DTO): Promise<Result<void>>;`,
+          `  /** Retorna false quando o registro já não existe. */`,
+          `  delete(id: string): Promise<Result<boolean>>;`,
+          '',
+        ].join('\n')
+      : '',
+    __QUERY_EXPORT__: crud
+      ? `export type { Buscar${className}PorIdQuery } from "./buscar-${name}-por-id.query";\n`
+      : '',
+    __MOCK_IMPORTS__: crud
+      ? `import type { Buscar${className}PorIdQuery } from "../provider/buscar-${name}-por-id.query";\n`
+      : '',
+    __CRUD_MOCK_METHODS__: crud
+      ? [
+          '',
+          `  async update(${variable}: ${className}DTO): Promise<Result<void>> {`,
+          `    if (!this.registros.has(${variable}.id)) return Result.fail("${name}.nao-encontrado");`,
+          `    this.registros.set(${variable}.id, { ...${variable} });`,
+          `    return Result.ok();`,
+          `  }`,
+          '',
+          `  async delete(id: string): Promise<Result<boolean>> {`,
+          `    return Result.ok(this.registros.delete(id));`,
+          `  }`,
+          '',
+          `  /** Consulta de exibição apoiada nos mesmos registros. */`,
+          `  readonly buscar${className}PorIdQuery: Buscar${className}PorIdQuery = {`,
+          `    execute: ({ id }) => this.findById(id),`,
+          `  };`,
+          '',
+        ].join('\n')
+      : '',
+    __EXPORTS__: selected.map(op => {
+      const [useCase, input] = op.exports(className)
+      const file = `./${op.filename(name)}.use-case`
+      return `export { ${useCase} } from "${file}";\nexport type { ${input} } from "${file}";`
+    }).join('\n'),
   }
 
   const files = []
@@ -80,22 +119,23 @@ async function main() {
   }
 
   for (const [template, output] of [
-    ['aggregate/index.ts', 'index.ts'],
+    ['index.ts', 'index.ts'],
     ['dto/aggregate.dto.ts', `dto/${name}.dto.ts`],
-    ['dto/index.ts', 'dto/index.ts'],
     ['model/entity.ts', `model/${name}.entity.ts`],
     ['model/index.ts', 'model/index.ts'],
     ['provider/repository.ts', `provider/${name}.repository.ts`],
     ['provider/index.ts', 'provider/index.ts'],
-    ['use-case/index.ts', 'usecases/index.ts'],
+    ['use-case/index.ts', 'use-case/index.ts'],
+    ...(crud ? [['provider/find-by-id.query.ts', `provider/buscar-${name}-por-id.query.ts`]] : []),
   ]) {
-    add(`common/${template}`, path.join(aggregateDir, output))
+    add(`src/${template}`, path.join(aggregateDir, output))
   }
-  add('common/test/mock/in-memory-repository.ts', path.join(testDir, 'mock', `in-memory-${name}.repository.ts`))
+  add('src/mock/in-memory-repository.ts', path.join(aggregateDir, 'mock', `in-memory-${name}.repository.ts`))
+  add('src/mock/builder.ts', path.join(aggregateDir, 'mock', `${name}.builder.ts`))
   for (const op of selected) {
     const filename = op.filename(name)
-    add(`use-case/${mode}/${op.key}.use-case.ts`, path.join(aggregateDir, 'usecases', `${filename}.usecase.ts`))
-    add(`test/${mode}/${op.key}.use-case.test.ts`, path.join(testDir, `${filename}.usecase.test.ts`))
+    add(`src/use-case/${op.key}.use-case.ts`, path.join(aggregateDir, 'use-case', `${filename}.use-case.ts`))
+    add(`test/use-case/${op.key}.use-case.test.ts`, path.join(testDir, 'use-case', `${filename}.use-case.test.ts`))
   }
 
   const created = []
@@ -114,6 +154,18 @@ async function main() {
     }
     const separator = moduleContent && !moduleContent.endsWith('\n') ? '\n' : ''
     fs.appendFileSync(moduleIndex, `${separator}${exportLine}\n`)
+    // Dublês de teste saem só pela entrada de testes do pacote, nunca pelo barrel principal.
+    const testingIndex = path.join(moduleDir, 'src', 'testing', 'index.ts')
+    if (fs.existsSync(testingIndex)) {
+      const current = fs.readFileSync(testingIndex, 'utf8')
+      fs.appendFileSync(testingIndex, [
+        current && !current.endsWith('\n') ? '\n' : '',
+        `export { ${className}Builder } from "../${name}/mock/${name}.builder";\n`,
+        `export { ${className}RepositoryEmMemoria } from "../${name}/mock/in-memory-${name}.repository";\n`,
+      ].join(''))
+    } else {
+      console.log(`[module-aggregate] ${modulesDir}/${moduleName}/src/testing/index.ts não existe: exporte os dublês de ${name}/mock por uma entrada de testes do pacote.`)
+    }
   } catch (error) {
     for (const dir of created.reverse()) fs.rmSync(dir, { recursive: true, force: true })
     throw error
