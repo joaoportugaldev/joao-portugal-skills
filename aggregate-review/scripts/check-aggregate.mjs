@@ -147,6 +147,9 @@ function checkDomain(srcDir, rel) {
         } else if (param.type.endsWith('Repository') && !/repository$/i.test(param.name)) {
           const expected = param.type[0].toLowerCase() + param.type.slice(1)
           add('AR-15', rel(file), lineOf(), `"${param.name}" guarda ${param.type}; use "repository" ou "${expected}".`)
+        } else if (param.type.endsWith('Provider') && !/provider$/i.test(param.name)) {
+          const expected = param.type[0].toLowerCase() + param.type.slice(1)
+          add('AR-15', rel(file), lineOf(), `"${param.name}" guarda ${param.type}; use "${expected}".`)
         }
       }
       // AR-12: DTO alterado à mão antes de gravar.

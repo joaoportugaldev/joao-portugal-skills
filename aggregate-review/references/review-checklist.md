@@ -20,7 +20,7 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-12 | 4.7 | `{ ...Entidade.toDTO(x), campo }` em caso de uso |
 | AR-13 | 4.8 | `export default` |
 | AR-14 | 4.8 | `export type XxxDTO = {` em `dto/` |
-| AR-15 | 4.8 | Dependência chamada `repository` guardando consulta ou provider; consulta sem o sufixo `Query` no nome; repositório guardado em nome que não termina em `Repository` |
+| AR-15 | 4.8 | Dependência chamada `repository` guardando consulta ou provider; consulta sem o sufixo `Query` no nome; repositório guardado em nome que não termina em `Repository`; provider guardado em nome que não termina em `Provider` (`auth`, `provedor`) |
 | AR-16 | 4.9 | Arquivo de teste sem arquivo de mesmo caminho e nome em `src/` |
 | AR-17 | 4.9 | Dublê em `test/<agregado>/mock/` |
 | AR-18 | 4.9 | `findById`, `create`, `update` ou `delete` como `jest.fn` em objeto literal |
@@ -74,6 +74,8 @@ Um serviço que recebe portas e consulta por conta própria só se justifica qua
 
 Um método de serviço que recebe vários campos declara o tipo na própria assinatura, como objeto. Parâmetros posicionais com três ou mais valores são divergência. Não deve existir interface ou DTO criado só para tipar a entrada de um serviço, nem para compartilhar campos entre `XxxIn` de casos de uso diferentes.
 
+Não é divergência: um `XxxIn` declarado com `Omit` ou `Pick` sobre as Props da entidade (`type CriarPedidoIn = Omit<PedidoProps, "id"> & { actor: Actor }`). A regra proíbe um `XxxIn` depender de outro `XxxIn`, não das Props.
+
 ### J-06 · Falhas carregam só códigos, e desfechos não são falhas (4.4)
 
 - Um `Result.fail` leva só códigos `entidade.motivo`. Valor recusado, nome de classe ou de caso de uso anexado à falha é divergência.
@@ -90,7 +92,8 @@ Procure no agregado tipos que o pacote compartilhado já exporta: paginação, `
 - O repositório trata exceções da tecnologia com `try`/`catch` e devolve `Result`; não deixa exceção escapar.
 - Todo `catch` registra o erro original antes de devolver o código (AR-21 pega o `catch {`; aqui confira os que têm variável e não a usam).
 - Invariantes que dependem de concorrência (unicidade, revisão esperada) são protegidas por uma restrição do banco criada por migration; o adaptador só traduz a violação em código de falha.
-- O adaptador não repete uma validação que o caso de uso já faz. Compare o comando `create`/`update` com o caso de uso que o chama: a mesma checagem (duplicidade, vínculo, status) nos dois lugares é divergência, mesmo dentro de uma transação. Remova a do adaptador.
+- O adaptador não repete uma validação que o caso de uso já faz lendo outras linhas. Compare o comando `create`/`update` com o caso de uso que o chama: a mesma checagem de duplicidade ou de vínculo nos dois lugares é divergência, mesmo dentro de uma transação. Remova a do adaptador.
+- Não é divergência: o comando condicionar a escrita ao estado das próprias linhas que grava ou apaga (revisão ou status esperado no `WHERE`, `FOR UPDATE` nas linhas que vai apagar) e devolver um código de falha quando elas mudaram. Isso protege contra alteração concorrente e não deve ser removido.
 - Quando falta a restrição do banco e ela não pode ser criada sem decisão (a regra compara por trecho de texto, ou os dados atuais podem violar o índice), relate como lacuna em "Não verificado", não como divergência a corrigir no adaptador.
 
 Exemplo de achado:

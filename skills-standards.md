@@ -215,8 +215,21 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 - An invariant that two simultaneous requests could break (uniqueness, one open item per customer) is
   protected by a database constraint, created by a new migration. The adapter only translates the violation
   of that constraint into a failure code. The adapter does not repeat a validation that a use case already
-  makes, does not run the check again inside a transaction, and does not lock a table (`LOCK TABLE`) to
-  serialize writes. A rule written once in the use case and once in the adapter will drift apart.
+  makes by reading other rows (is there another customer with this document?), and does not lock a table
+  (`LOCK TABLE`) to serialize writes. A rule written once in the use case and once in the adapter will
+  drift apart.
+- A write command may be conditional on the state of the rows it writes or deletes: the expected revision
+  or status in the `WHERE` of an `UPDATE`, or a row lock (`FOR UPDATE`) on the rows it is about to delete,
+  followed by a failure code when they are no longer in the expected state. This is not a repeated
+  validation: it is the write refusing to act on rows that changed after the use case read them.
+
+  ```ts
+  // Allowed: the command only touches rows still in the state the use case saw.
+  const atualizados = await this.conexao("pedido")
+      .where({ id: dto.id, revisao: revisaoEsperada })
+      .update(PedidoMapper.toTable(dto));
+  if (atualizados === 0) return Result.fail("pedido.alteracao-concorrente");
+  ```
 
   ```ts
   // Use case: the rule, stated once.
