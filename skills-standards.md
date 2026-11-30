@@ -101,6 +101,11 @@ inside a module or aggregate. This includes pagination (`PaginatedInputDTO`, `Pa
 `PaginationMetaDTO`), `Result`, `UseCase`, `Entity`, `ValueObject`, repository contracts and shared VOs.
 When the shared contract does not fit, change the shared package or raise the gap; do not create a local variant.
 
+The identity of an entity is the `Id` value object of the shared package, which is a UUID. `Entity` already
+creates and validates it. Code that still uses a legacy identifier class is moved to the shared `Id` without
+asking: the stored value is the same UUID, so nothing changes for persisted data. Extra formats that only the
+legacy class accepted (for example a 24-character hexadecimal id) and the logic written around them are removed.
+
 ## 4.4 Failures use Result
 
 Domain and application code report expected failures with `Result` from the shared package, following its

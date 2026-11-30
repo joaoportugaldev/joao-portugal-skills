@@ -41,7 +41,7 @@ Preencha uma tabela por tipo de peça. O objetivo é saber o tamanho do trabalho
 | Consumidores | Arquivos de frontend, SDK, workers e outros agregados que importam do agregado |
 | Testes | Arquivos, o que simulam e como (repositório em memória ou objeto literal) |
 
-Marque como **público** tudo o que é importado fora do pacote ou exposto por HTTP. Mudar um contrato público é uma decisão do usuário.
+Marque como **público** tudo o que é importado fora do pacote ou exposto por HTTP. Um contrato público pode mudar quando o padrão manda (seção 5); o inventário serve para saber quais consumidores ajustar junto.
 
 ## 3. Ordem das fatias
 
@@ -80,17 +80,45 @@ Modelo de registro:
 | 1 Modelo e falhas | ok | 480 | 790 | 71 | AR-06 de 14 para 0 |
 | 2 DTOs e portas | ok | 482 | 790 | 44 | Dois testes novos para o DTO principal |
 
-## 5. Decisões que são do usuário
+## 5. Decisões
 
-Apresente antes de implementar, com a situação atual, as opções e a sua recomendação:
+### Decisões já respondidas pelo padrão
 
-- **Formato de erro HTTP.** Trocar exceções por `Result` costuma mudar o corpo ou o status da resposta de erro. Mostre o antes e o depois de uma rota.
-- **Códigos de falha.** Renomear um código que o frontend usa para escolher a mensagem quebra a tela.
-- **Nomes públicos.** Renomear um DTO, um enum ou um caso de uso importado por outro pacote.
-- **Comando do repositório.** `create`/`update`/`delete` ou um comando único com revisão esperada, quando o agregado é gravado inteiro.
-- **Desfechos que hoje são erro.** Um "precisa de confirmação" que hoje é exceção passa a ser sucesso com `status`. O cliente HTTP precisa acompanhar.
+Estas situações aparecem em quase toda refatoração. A resposta já existe: aplique, ajuste os consumidores e registre. Não pergunte.
 
-Registre cada decisão tomada, com a data e o motivo, junto do plano.
+| Situação encontrada | O que fazer | Regra |
+| --- | --- | --- |
+| O agregado usa uma classe de identificador legada, ou aceita mais de um formato de ID | Usar o `Id` do pacote compartilhado (UUID). Remover os formatos extras e a lógica em volta deles | 4.3 |
+| Uma operação devolve, dentro de um erro, dados que o cliente usa para decidir o próximo passo (texto de confirmação esperado, contagem de vínculos, itens que exigem confirmação) | Virar sucesso: `XxxOut` como união discriminada por `status`, resposta HTTP de sucesso com o desfecho no corpo. Ajustar SDK e frontend para ler `status` | 4.4 |
+| Erros são classes ou exceções com contexto anexado (valor recusado, nome do caso de uso) | Virar `Result.fail` só com códigos `entidade.motivo`. O corpo do erro HTTP fica enxuto; ajustar os consumidores que liam o contexto | 4.4 |
+| Um código de falha não segue o formato `entidade.motivo` | Renomear e atualizar quem o trata (frontend, SDK, testes) | 4.4 |
+| O agregado tem tipos próprios de paginação, de resultado ou de contrato de caso de uso | Trocar pelos do pacote compartilhado; o envelope da resposta paginada passa a ser o compartilhado | 4.3 |
+| Um tipo público tem nome fora do padrão (`XxxEstadoDTO`, `XxxFiltroDTO`, entrada de consulta sem `In`) | Renomear e atualizar todos os importadores | 4.2, 4.7 |
+| O acesso passa por uma Facade | Remover a Facade; injetar os casos de uso direto no controller, worker ou adaptador | 4.5 |
+| O repositório mistura leituras e escritas, ou devolve a entidade | `findById` e comandos com DTO; demais leituras viram consultas | 4.7 |
+| Uma consulta ou repositório do backend decide uma regra | Mover a decisão para o domínio; a consulta devolve dados | 4.7 |
+
+Se uma dessas mudanças altera o que o frontend ou o SDK recebem, isso faz parte da refatoração: está previsto na fatia de consumidores.
+
+### Decisões que são do usuário
+
+Só o que nenhuma regra responde:
+
+- Uma regra de negócio, permissão ou validação teria que mudar para o padrão ser aplicado.
+- A mudança exige migrar ou converter dados já gravados.
+- Há duas formas igualmente válidas pelo padrão e a escolha tem efeito visível para o usuário final (por exemplo, o texto de uma mensagem nova).
+- O comando do repositório: `create`/`update`/`delete` ou um comando único com revisão esperada. Na dúvida, mantenha o estilo que o agregado já usa e registre.
+
+Apresente cada uma com a situação atual, as opções e a sua recomendação, e continue nas fatias que não dependem da resposta.
+
+### Registro de decisões
+
+Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` da mudança ou no relatório final:
+
+| # | Situação | Decisão | Regra | Consumidores ajustados |
+| --- | --- | --- | --- | --- |
+| 1 | O domínio aceitava ID hexadecimal de 24 caracteres além de UUID | Passou a usar o `Id` compartilhado; formato extra removido | 4.3 | nenhum |
+| 2 | `excluir-pedido` devolvia a contagem de itens vinculados em um erro HTTP 409 | Passou a devolver HTTP 200 com `{ status: "BLOQUEADO", itensVinculados }` | 4.4 | SDK e tela de exclusão |
 
 ## 6. Armadilhas conhecidas
 
