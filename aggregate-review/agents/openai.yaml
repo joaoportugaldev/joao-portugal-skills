@@ -1,0 +1,4 @@
+interface:
+  display_name: "Revisão de agregado"
+  short_description: "Verifique se um agregado segue o padrão arquitetural"
+  default_prompt: "Use $aggregate-review para revisar um agregado contra os padrões das skills."

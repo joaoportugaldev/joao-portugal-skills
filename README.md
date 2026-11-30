@@ -41,6 +41,7 @@ Principais skills disponíveis neste repositório:
 - `backend-prisma-data`: schema/migrações/adapters Prisma
 - `module-query-cqrs`: consultas de leitura no padrão CQRS
 - `backend-controller`: camada HTTP/NestJS
+- `aggregate-review`: revisão de um agregado contra os padrões, com script de checagens e roteiro de julgamento (somente leitura)
 
 Também existem skills utilitárias para fluxo OpenSpec:
 
