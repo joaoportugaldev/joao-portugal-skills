@@ -32,6 +32,7 @@ const RULES = {
   'AR-20': { section: '4.7', title: 'Adaptador monta entidade ou objeto de valor' },
   'AR-21': { section: '4.6', title: 'catch do adaptador descarta a causa do erro' },
   'AR-22': { section: '4.7', title: 'Adaptador trava tabela para proteger regra' },
+  'AR-23': { section: '4.9', title: 'Arquivo de dublê com nome in-memory-* ou *.builder.ts' },
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
@@ -107,6 +108,10 @@ function checkDomain(srcDir, rel) {
 
     if (isIndex) continue
 
+    if (isMock && !/^in-memory-.+\.ts$|\.builder\.ts$/.test(name)) {
+      add('AR-23', rel(file), 1, 'Dublê fora do padrão de nome. Use in-memory-<arquivo da porta>.ts (in-memory-pedido.repository.ts, in-memory-listagem-pedidos.query.ts) ou <entidade>.builder.ts.')
+    }
+
     // AR-06: falhas usam Result. Dublês de teste ficam fora, porque o builder lança de propósito.
     if (!isMock) {
       each(lines, /\btry\s*\{|\bcatch\s*[({]|\bthrow\s/, (_m, line) => add('AR-06', rel(file), line, 'try/catch ou throw no domínio. Use Result (Result.tryAsync para etapa que pode lançar).'))
@@ -154,7 +159,7 @@ function checkDomain(srcDir, rel) {
       }
       // AR-12: DTO alterado à mão antes de gravar.
       each(lines, /\.\.\.\s*\w+\.toDTO\(/, (_m, line) => add('AR-12', rel(file), line, 'O DTO produzido pela entidade é alterado com spread. A mudança de estado pertence a um método da entidade.'))
-    } else if (name.endsWith('.query.ts')) {
+    } else if (name.endsWith('.query.ts') && !isMock) {
       const interfaces = decls.filter(d => d.kind === 'interface' || d.kind === 'type')
       const query = interfaces.find(d => d.name.endsWith('Query'))
       if (!query) {
@@ -269,6 +274,10 @@ function checkBackend(backendDir, modelClasses, rel) {
     for (const cls of modelClasses) {
       each(lines, new RegExp(`(?:new\\s+${cls}\\s*\\(|(?<![\\w.])${cls}\\.(?:tryCreate|create)\\s*\\()`), (_m, line) => add('AR-20', rel(file), line, `O adaptador monta ${cls}. Entidades e objetos de valor são montados no domínio.`))
     }
+    // tryCreate é a fábrica de entidades e objetos de valor: pega também os de outro agregado e os do pacote compartilhado.
+    each(lines, /(?<![\w.])([A-Z]\w*)\.tryCreate\s*\(/, (match, line) => {
+      if (!modelClasses.includes(match[1])) add('AR-20', rel(file), line, `O adaptador monta ${match[1]}. A consulta devolve o DTO; quem reconstrói a entidade é o caso de uso ou um serviço de domínio.`)
+    })
   }
 }
 

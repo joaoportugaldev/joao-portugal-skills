@@ -54,7 +54,7 @@ A ordem vai de dentro para fora: primeiro o que não tem dependentes, por últim
 | 3 | Serviços | Regras compartilhadas viram classes `XxxService`. Somem `*.util.ts`, conversores e funções soltas. | `module-domain-service` | AR-01 e AR-07 zerados |
 | 4 | Casos de uso | Cada operação vira `XxxUseCase implements UseCase<XxxIn, XxxOut>`, sem `try`/`catch`, lendo pelo repositório ou por consulta e gravando `Entidade.toDTO`. Comece pelos de leitura. | `module-use-case` | AR-03, AR-05, AR-06, AR-10, AR-12 e AR-15 zerados; AR-13 zerado no domínio |
 | 5 | Dublês e testes | Repositório em memória e builders em `src/<agregado>/mock/`. Testes espelham `src/` e trocam objetos literais pelo repositório em memória. | `module-use-case`, `module-entity` | AR-16, AR-17 e AR-18 zerados |
-| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result`, registram a causa de cada exceção e não montam entidade nem decidem regra. Classe com o nome da porta mais a tecnologia. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 a AR-22 zerados; AR-13 zerado nos adaptadores |
+| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result`, registram a causa de cada exceção e não montam entidade nem decidem regra. Classe com o nome da porta mais a tecnologia. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 a AR-22 zerados; AR-23 zerado nos dublês; AR-13 zerado nos adaptadores |
 | 7 | Composição e controller | Casos de uso construídos na raiz de composição e injetados direto. Sai a Facade. Controller só converte requisição e resposta. | `backend-controller` | Nenhuma Facade ou classe intermediária; rotas respondem como antes |
 | 8 | Consumidores | Frontend, SDK, workers e outros agregados acompanham os contratos que mudaram. | as do consumidor | Build e testes dos consumidores passam |
 | 9 | Aceite final | Revisão completa com `aggregate-review` e repetição da linha de base. | `aggregate-review` | Zero achados, roteiro de julgamento sem divergência aberta, linha de base igual ou melhor |
@@ -99,6 +99,8 @@ Estas situações aparecem em quase toda refatoração. A resposta já existe: a
 | Uma consulta ou repositório do backend decide uma regra | Mover a decisão para o domínio; a consulta devolve dados | 4.7 |
 | Dois pedidos simultâneos poderiam quebrar uma regra de unicidade, e o banco não tem a restrição | Manter a checagem só no caso de uso, como já era. Não repetir a checagem no adaptador nem travar a tabela. Anotar a falta do índice no relatório final | 4.7 |
 | O adaptador antigo deixava a exceção do banco subir, e agora devolve `Result` | O `catch` registra o erro original e devolve o código | 4.6 |
+| A entidade tem `create`, que lança exceção, e a regra proíbe exceção no domínio | Manter `create` e `tryCreate` na entidade. Trocar para `tryCreate` só as chamadas dentro de casos de uso, serviços e métodos de entidade do agregado. Não remover `create` nem migrar quem o chama em outros agregados | 4.4 |
+| Um adaptador monta a entidade (do agregado ou de outro) para normalizar dados ou calcular um campo | A consulta devolve o DTO lido. O caso de uso, ou um serviço de domínio quando vários casos de uso repetem o passo, reconstrói a entidade com `tryCreate` | 4.7 |
 
 Se uma dessas mudanças altera o que o frontend ou o SDK recebem, isso faz parte da refatoração: está previsto na fatia de consumidores.
 

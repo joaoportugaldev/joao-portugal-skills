@@ -113,6 +113,12 @@ Domain and application code report expected failures with `Result` from the shar
 declare its own helpers to convert between exceptions and `Result`, and does not `throw` across the
 boundary of a use case, port or entity method. The only exceptions thrown are the ones the shared package
 itself defines (`create`, `validator.throwsIf*`), and only inside `Result.try`/`Result.tryAsync`.
+
+This restricts who calls `create`, not the entity. An entity or value object keeps both factories, as the
+entity skill defines: `tryCreate`, which returns `Result`, and `create`, which delegates to `tryCreate` and
+throws. Use cases, services and entity methods call `tryCreate`. `create` stays for builders, tests and
+callers outside the `Result` flow; do not remove it and do not migrate its existing callers in other
+aggregates.
 Failure codes are strings in the `entidade.motivo` format (for example `pedido.acesso-negado`).
 
 Domain and application code does not write `try`/`catch`. Ports return `Result`, so a use case only checks
@@ -208,6 +214,10 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
   operation: for example a single `salvar` that writes the whole aggregate and compares an expected revision,
   or `marcarComoPago`. Such a command receives a DTO declared in `dto/` and follows the same rule: the state
   inside it is produced by the entity.
+- A backend adapter does not build an entity or value object (`new`, `create`, `tryCreate`), of its own
+  aggregate or of another one. When the data read must pass through an entity, for example to normalize it
+  or to calculate a derived field, the query returns the DTO and the use case or a domain service rebuilds
+  the entity.
 - A backend adapter does not apply business rules and does not build value objects to decide something. A
   query returns the data; the decision (is it active, is it expired, may it be changed) is taken by a use
   case, an entity, a value object or a domain service. A query output that carries a decision
@@ -282,7 +292,9 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 - The in-memory repository has the methods of the port and nothing left from an older contract. When the
   port loses a method (`obterVarias`, `salvar`), the in-memory class loses it too; a test that still needs
   the listing uses the in-memory double of the query. A double of a query is a class named after the query
-  plus `EmMemoria` (`ListagemPedidosQueryEmMemoria`) that reads from the in-memory repository.
+  plus `EmMemoria` (`ListagemPedidosQueryEmMemoria`) that reads from the in-memory repository. Its file
+  follows the same format as the repository's: `in-memory-` plus the name of the port file
+  (`in-memory-listagem-pedidos.query.ts`). Every file in `mock/` is either `in-memory-*.ts` or `*.builder.ts`.
 - A builder creates a valid entity for tests. It is a class `XxxBuilder` with `static criar()`, which starts
   from valid default props; chainable `comXxx(valor)` and `semXxx()` methods, which change one prop; and the
   terminal methods `agora()`, which returns the entity, and `dto()`, which returns `Entidade.toDTO` of it.

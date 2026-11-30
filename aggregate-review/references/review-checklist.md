@@ -25,9 +25,10 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-17 | 4.9 | Dublê em `test/<agregado>/mock/` |
 | AR-18 | 4.9 | `findById`, `create`, `update` ou `delete` como `jest.fn` em objeto literal |
 | AR-19 | 4.6 | Arquivo de adaptador sem sufixo de tipo; classe em `*.repository.<tecnologia>.ts` sem `Repository` no nome, ou em `*.query.<tecnologia>.ts` sem `Query` |
-| AR-20 | 4.7 | `toDomain` no adaptador, ou adaptador chamando `new`, `create` ou `tryCreate` de entidade ou objeto de valor |
+| AR-20 | 4.7 | `toDomain` no adaptador; adaptador chamando `new`, `create` ou `tryCreate` de entidade ou objeto de valor do agregado; adaptador chamando `tryCreate` de qualquer classe, inclusive de outro agregado |
 | AR-21 | 4.6 | `catch {` sem variável em adaptador: a causa do erro é descartada |
 | AR-22 | 4.7 | `LOCK TABLE` em adaptador |
+| AR-23 | 4.9 | Arquivo em `src/<agregado>/mock/` que não é `in-memory-*.ts` nem `*.builder.ts` |
 
 O script não entende TypeScript; ele lê texto. Antes de relatar um achado, abra o arquivo e confirme.
 
@@ -50,7 +51,7 @@ Sinais de divergência:
 
 - a saída de uma consulta carrega uma decisão (`{ vigente: boolean }`, `{ podeCancelar: boolean }`);
 - o adaptador compara datas, status ou valores para chegar a uma resposta de negócio;
-- o adaptador importa um serviço de domínio, uma entidade ou um objeto de valor.
+- o adaptador importa um serviço de domínio, uma entidade ou um objeto de valor, do próprio agregado ou de outro (AR-20 pega `tryCreate`; aqui confira `create` e `new` de classes de outro agregado).
 
 Não é divergência: filtro que o banco aplica para montar uma listagem (`WHERE status = 'ATIVO'`), paginação e ordenação.
 
@@ -81,6 +82,8 @@ Não é divergência: um `XxxIn` declarado com `Omit` ou `Pick` sobre as Props d
 - Um `Result.fail` leva só códigos `entidade.motivo`. Valor recusado, nome de classe ou de caso de uso anexado à falha é divergência.
 - Quando quem chama precisa de dados para decidir o próximo passo, o caso de uso devolve `Result.ok` com uma união discriminada por `status`. Um `Result.fail` usado para dizer "precisa de confirmação" é divergência.
 - Procure constantes de código de falha que nenhum arquivo emite mais (busque cada chave no projeto).
+
+Não é divergência: a entidade ter `create`, que lança, ao lado de `tryCreate`. A regra restringe quem chama: casos de uso, serviços e métodos de entidade usam `tryCreate`.
 
 ### J-07 · Reuso do pacote compartilhado (4.3)
 
