@@ -29,6 +29,8 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-21 | 4.6 | `catch {` sem variável em adaptador: a causa do erro é descartada |
 | AR-22 | 4.7 | `LOCK TABLE` em adaptador |
 | AR-23 | 4.9 | Arquivo em `src/<agregado>/mock/` que não é `in-memory-*.ts` nem `*.builder.ts` |
+| AR-24 | 1 | Arquivo do domínio sem sufixo de tipo (`tabela-precos.ts`), ou dentro de subpasta (`model/tabelas/`) |
+| AR-25 | 4.9 | Repositório em memória que instancia outro dublê (`new XxxQueryEmMemoria(`) |
 
 O script não entende TypeScript; ele lê texto. Antes de relatar um achado, abra o arquivo e confirme.
 
@@ -107,7 +109,7 @@ Exemplo de achado:
 
 - Cada caso de uso tem teste com o caminho feliz, as validações de entrada e a falha de cada dependência.
 - O repositório é a classe em memória; ela implementa a porta real e guarda DTOs.
-- A classe em memória tem só os métodos da porta. Compare com `provider/<entidade>.repository.ts`: método público que a porta não tem (`obterVarias`, `salvar`, `obterPorId`) é sobra do contrato antigo e é divergência.
+- A classe em memória tem só os métodos da porta. Compare com `provider/<entidade>.repository.ts`: método público que a porta não tem (`obterVarias`, `salvar`, `obterPorId`) é sobra do contrato antigo e é divergência. O mesmo vale para uma propriedade que entrega outro dublê (`repo.listagemQuery`): o teste cria o dublê da consulta e passa o repositório em memória para ele.
 - Entidades de teste vêm do builder, com só as props que importam ao cenário.
 - Procure dublês sem efeito: um `jest.fn()` que nenhum caso de uso recebe, com uma asserção `not.toHaveBeenCalled()` que passa sempre.
 

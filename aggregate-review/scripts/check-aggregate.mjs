@@ -33,6 +33,8 @@ const RULES = {
   'AR-21': { section: '4.6', title: 'catch do adaptador descarta a causa do erro' },
   'AR-22': { section: '4.7', title: 'Adaptador trava tabela para proteger regra' },
   'AR-23': { section: '4.9', title: 'Arquivo de dublê com nome in-memory-* ou *.builder.ts' },
+  'AR-24': { section: '1', title: 'Arquivo do domínio com sufixo de tipo, direto na pasta' },
+  'AR-25': { section: '4.9', title: 'Repositório em memória não cria o dublê da consulta' },
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
@@ -107,6 +109,17 @@ function checkDomain(srcDir, rel) {
     each(lines, /^export default\b/, (_m, line) => add('AR-13', rel(file), line, 'Use export nomeado.'))
 
     if (isIndex) continue
+
+    // AR-24: <nome>.<tipo>.ts direto em uma das pastas do agregado. Arquivos da raiz são entradas do pacote.
+    const parts = path.relative(srcDir, file).split(path.sep)
+    if (parts.length > 2) {
+      add('AR-24', rel(file), 1, `Subpasta "${parts.slice(0, -1).join('/')}". Os arquivos ficam direto em ${folder}/.`)
+    } else if (parts.length === 2 && !isMock && !/^[a-z0-9-]+\.[a-z-]+\.ts$/.test(name)) {
+      add('AR-24', rel(file), 1, 'Arquivo sem sufixo de tipo. Use <nome>.<tipo>.ts (.entity.ts, .vo.ts, .dto.ts, .constant.ts, .type.ts).')
+    }
+    if (isMock && /^in-memory-.+\.repository\.ts$/.test(name)) {
+      each(lines, /\bnew\s+\w+EmMemoria\s*\(/, (_m, line) => add('AR-25', rel(file), line, 'O repositório em memória cria outro dublê. O dublê da consulta é que recebe o repositório em memória.'))
+    }
 
     if (isMock && !/^in-memory-.+\.ts$|\.builder\.ts$/.test(name)) {
       add('AR-23', rel(file), 1, 'Dublê fora do padrão de nome. Use in-memory-<arquivo da porta>.ts (in-memory-pedido.repository.ts, in-memory-listagem-pedidos.query.ts) ou <entidade>.builder.ts.')

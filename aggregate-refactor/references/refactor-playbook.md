@@ -139,6 +139,8 @@ Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` 
 - **Remover proteção que já existia.** Uma escrita que confere o estado das próprias linhas antes de gravar ou apagar (revisão esperada, `FOR UPDATE` nas linhas a apagar) não é regra duplicada; é proteção contra alteração concorrente. Se o adaptador antigo já fazia isso, mantenha e só troque a exceção por um código de falha.
 - **Dublê com o contrato antigo.** O repositório em memória ganha os métodos novos da porta, mas os antigos continuam lá e os testes seguem usando. Remova os métodos que a porta não tem mais e troque os testes para a porta ou para o dublê da consulta.
 - **Sobras fora da pasta espelhada.** Testes antigos do agregado em pastas genéricas (`test/data/`, `test/model/`, raiz de `test/`) não são vistos pelo script. Procure pelo nome do agregado em toda a pasta `test/` e mova ou apague o que sobrou.
+- **Constantes e tipos sem lugar.** Ao desfazer uma pasta `constants/` ou `types/`, a saída não é uma subpasta nova (`model/tabelas/`). Cada arquivo vai direto para `model/` com sufixo de tipo: `tabela-precos.constant.ts`, `codigo-componente.type.ts`.
+- **Formatação fora do escopo.** Ao trocar uma chamada em um arquivo consumidor, altere só as linhas da chamada. Não reformate o resto do arquivo.
 - **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
 
 ## 7. Relatório final

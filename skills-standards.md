@@ -32,6 +32,8 @@ Base rules:
 - App/feature page component: `.page.tsx`
 - React context: `.context.tsx`
 - Hook: `.hook.ts`
+- Constant: `.constant.ts` (ex.: `tabela-precos.constant.ts`)
+- Type alias: `.type.ts`
 - Utility/helper: `.util.ts`
 - DTO: `.dto.ts`
 - Value object: `.vo.ts`
@@ -295,6 +297,8 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
   plus `EmMemoria` (`ListagemPedidosQueryEmMemoria`) that reads from the in-memory repository. Its file
   follows the same format as the repository's: `in-memory-` plus the name of the port file
   (`in-memory-listagem-pedidos.query.ts`). Every file in `mock/` is either `in-memory-*.ts` or `*.builder.ts`.
+  The test builds both and hands the repository to the query double
+  (`new ListagemPedidosQueryEmMemoria(repository)`); the in-memory repository does not create or expose it.
 - A builder creates a valid entity for tests. It is a class `XxxBuilder` with `static criar()`, which starts
   from valid default props; chainable `comXxx(valor)` and `semXxx()` methods, which change one prop; and the
   terminal methods `agora()`, which returns the entity, and `dto()`, which returns `Entidade.toDTO` of it.
