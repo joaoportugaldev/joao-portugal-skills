@@ -78,5 +78,6 @@ export class Produto extends Entity<Produto, ProdutoProps> {
 - Criar um DTO de paginação próprio do agregado em vez de usar o do pacote compartilhado.
 - Retornar a entidade diretamente ou espalhar suas propriedades no payload. Selecione os campos públicos em `toDTO`.
 - Reutilizar o mesmo DTO para operações cujos contratos evoluem de forma independente. Modele a forma que cada consumidor precisa.
+- Declarar com `type` um DTO que é um objeto simples (`export type ProdutoListadoDTO = { ... }`). Use `interface`.
 - Dar ao DTO da entidade um nome com palavra extra (`ProdutoEstadoDTO`), ou dar o nome `ProdutoDTO` a uma projeção que não estende as props da entidade.
 - Acoplar a resposta pública à estrutura de armazenamento. Converta para a representação da fronteira.

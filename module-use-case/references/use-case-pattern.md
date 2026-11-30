@@ -2,19 +2,10 @@
 
 ## Paths
 
-- Contrato base: `packages/shared/src/base/use-case.ts`
-- Use cases (exemplos):
-  - `modules/product/src/product/use-case/create-product.use-case.ts`
-  - `modules/product/src/product/use-case/update-product.use-case.ts`
-  - `modules/auth/src/user/use-case/update-user.use-case.ts`
-  - `modules/auth/src/user/use-case/login.use-case.ts`
-  - `modules/stock/src/movement/use-case/create-movement-out.use-case.ts`
-  - `modules/auth/src/user/use-case/get-auth-dashboard-overview.use-case.ts`
-- Testes (exemplos):
-  - `modules/branch/test/branch/create-branch.test.ts`
-  - `modules/stock/test/movement/create-movement-in.test.ts`
-  - `modules/stock/test/snapshot/get-stock-quantity.use-case.test.ts`
-  - `modules/product/test/category/category.use-case.test.ts`
+- Contrato base: `UseCase<IN, OUT>` do pacote compartilhado.
+- Caso de uso: `modules/<pacote>/src/<agregado>/use-case/<verbo>-<agregado>.use-case.ts` (`cancelar-pedido.use-case.ts`).
+- Teste: `modules/<pacote>/test/<agregado>/use-case/<mesmo-nome>.use-case.test.ts`. A pasta `test/<agregado>/` espelha `src/<agregado>/`, e o teste repete o nome exato do arquivo testado mais `.test.ts`.
+- Dublês: `modules/<pacote>/src/<agregado>/mock/in-memory-<agregado>.repository.ts` e `<agregado>.builder.ts`, exportados só pela entrada de testes do pacote (`src/testing/index.ts`).
 
 ## Estrutura esperada
 
@@ -141,7 +132,94 @@ O controller responde com status de sucesso e o desfecho no corpo. O cliente lê
 - Pré-condições inválidas (quantidade <= 0, input ausente, etc.).
 - Falhas de dependência (repo/query retornando `isFailure`).
 - Comportamento condicional (com snapshot/sem snapshot, item existente/inexistente).
-- Efeito colateral esperado (criação em repositório mock, update chamado com entidade válida).
+- Efeito colateral esperado, conferido pelo estado do repositório em memória (`(await repository.findById(id)).instance`).
+- Usar o repositório em memória do agregado, que implementa a porta real e guarda DTOs. Não montar um objeto com `jest.fn()` por teste para fazer o papel do repositório. `jest.fn()` e `jest.spyOn` servem para forçar a falha de uma dependência ou simular um provider externo.
+- Criar entidades com o builder do agregado, informando só as props que importam para o cenário.
+
+`pedido/mock/pedido.builder.ts`
+
+```ts
+import { Id } from "@poiesis/shared";
+import type { PedidoDTO } from "../dto/pedido.dto";
+import { StatusPedidoEnum } from "../enums/status-pedido.enum";
+import { Pedido, type PedidoProps } from "../model/pedido.entity";
+
+export class PedidoBuilder {
+  private constructor(private props: PedidoProps) {}
+
+  /** Começa de um pedido válido. Cada teste altera só o que importa para o cenário. */
+  static criar(): PedidoBuilder {
+    return new PedidoBuilder({
+      id: Id.createUUID(),
+      clienteId: Id.createUUID(),
+      status: StatusPedidoEnum.ABERTO,
+      itens: [{ produtoId: Id.createUUID(), quantidade: 1, precoCentavos: 1000 }],
+    });
+  }
+
+  comStatus(status: StatusPedidoEnum): PedidoBuilder {
+    this.props.status = status;
+    return this;
+  }
+
+  semItens(): PedidoBuilder {
+    this.props.itens = [];
+    return this;
+  }
+
+  /** Devolve a entidade. Lança se as props forem inválidas, o que denuncia um teste mal montado. */
+  agora(): Pedido {
+    const pedido = Pedido.tryCreate({ ...this.props });
+    pedido.validator.throwsIfFailed();
+    return pedido.instance;
+  }
+
+  /** Devolve o DTO principal, pronto para gravar no repositório em memória. */
+  dto(): PedidoDTO {
+    return Pedido.toDTO(this.agora());
+  }
+}
+```
+
+`test/pedido/use-case/cancelar-pedido.use-case.test.ts`
+
+```ts
+import { Result } from "@poiesis/shared";
+import { PedidoRepositoryEmMemoria } from "../../../src/pedido/mock/in-memory-pedido.repository";
+import { PedidoBuilder } from "../../../src/pedido/mock/pedido.builder";
+import { StatusPedidoEnum } from "../../../src/pedido/enums/status-pedido.enum";
+import { CancelarPedidoUseCase } from "../../../src/pedido/use-case/cancelar-pedido.use-case";
+import { authQueAutoriza, gerente } from "../../support/auth.fake";
+
+test("cancela o pedido e grava o novo estado", async () => {
+  const repository = new PedidoRepositoryEmMemoria();
+  const pedido = PedidoBuilder.criar().dto();
+  await repository.create(pedido);
+  const useCase = new CancelarPedidoUseCase(repository, authQueAutoriza());
+
+  const resultado = await useCase.execute({ actor: gerente, id: pedido.id, motivo: "Cliente desistiu" });
+
+  expect(resultado.isOk).toBe(true);
+  expect((await repository.findById(pedido.id)).instance?.status).toBe(StatusPedidoEnum.CANCELADO);
+});
+
+test("recusa cancelar um pedido já entregue", async () => {
+  const repository = new PedidoRepositoryEmMemoria();
+  const pedido = PedidoBuilder.criar().comStatus(StatusPedidoEnum.ENTREGUE).dto();
+  await repository.create(pedido);
+  const useCase = new CancelarPedidoUseCase(repository, authQueAutoriza());
+
+  expect((await useCase.execute({ actor: gerente, id: pedido.id, motivo: "x" })).errors).toEqual(["pedido.ja-entregue"]);
+});
+
+test("devolve a falha do repositório sem gravar", async () => {
+  const repository = new PedidoRepositoryEmMemoria();
+  jest.spyOn(repository, "findById").mockResolvedValueOnce(Result.fail("pedido.falha-ao-buscar"));
+  const useCase = new CancelarPedidoUseCase(repository, authQueAutoriza());
+
+  expect((await useCase.execute({ actor: gerente, id: "p-1", motivo: "x" })).errors).toEqual(["pedido.falha-ao-buscar"]);
+});
+```
 
 ## Armadilhas comuns
 

@@ -20,6 +20,7 @@ Separar consultas de comandos e retornar DTOs adequados ao consumidor.
 - Nas listagens paginadas, usar `PaginatedInputDTO`, `PaginatedResultDTO<T>` e `PaginationMetaDTO` do pacote compartilhado, sem redeclará-los nem criar DTO de página local. Seguir o padrão de filtros, contagens e ordenação descrito na referência.
 - Manter use case de leitura fino: chamar query, mapear falhas e aplicar formatação complementar quando necessário.
 - Não acoplar query a regras de domínio de escrita.
+- O adaptador da query não aplica regra de negócio nem monta objeto de valor para decidir algo. A query devolve os dados; a decisão (está vigente, está vencido, pode ser alterado) fica em um caso de uso, entidade, objeto de valor ou serviço de domínio. Uma saída que carrega uma decisão, como `{ vigente: boolean }`, indica regra no adaptador.
 - DTO de query:
   - pode derivar de `*Props` (ex.: `UserProps`, `RoleProps`) com `Omit`/campos adicionais;
   - ou ser DTO totalmente independente, conforme necessidade da projeção.

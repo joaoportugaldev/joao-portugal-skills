@@ -21,7 +21,9 @@ Aplicar o padrão de casos de uso do projeto com foco em orquestração de depen
 - Uma falha carrega só os códigos. Não anexar o valor recusado, o nome da classe ou do use case nem outro contexto. Quando quem chama precisa de dados para decidir o próximo passo (por exemplo, quais itens exigem confirmação), a operação não falhou: declarar `XxxOut` como união discriminada por `status`, com os dados de cada variante, e devolver `Result.ok(...)`.
 - Não receber conversores injetados nem depender de Facade. Montar a saída com `Entidade.toDTO`, com métodos do objeto de valor, com um serviço de domínio quando a regra é compartilhada, ou no próprio use case quando é pontual.
 - Manter o use case como orquestrador: valida fluxo, chama providers/repos/queries e delega invariantes para entidades/VOs.
-- Injetar dependências via construtor com interfaces de provider/repository/query.
+- Injetar dependências via construtor com interfaces de provider/repository/query. O nome do parâmetro acompanha a porta: `repository` (ou `xxxRepository`) para repositório e o nome da consulta terminado em `Query` para consulta (`listagemPedidosQuery`). Nunca chamar uma consulta ou um provider de `repository`.
+- Não alterar à mão o DTO produzido pela entidade antes de gravar (`{ ...Pedido.toDTO(pedido), revisao: n + 1 }`); a mudança de estado é um método da entidade.
+- Testar em `test/<agregado>/use-case/<nome-exato-do-arquivo>.test.ts`: a pasta de testes espelha `src/<agregado>/`. Usar o repositório em memória e o builder de `src/<agregado>/mock/`.
 - Tratar falhas cedo (`early return`) com `Result.fail(...)` ou `result.withFail`.
 - Não escrever `try`/`catch` no use case: as portas devolvem `Result`. Quando uma etapa não pode deixar escapar uma exceção inesperada (por exemplo, o sistema externo já aceitou a operação e o estado local precisa registrar isso), mover a etapa para um método privado e chamá-la com `Result.tryAsync(() => this.etapa(...))`, tratando o `Result` de falha.
 - Ao deixar de emitir um código de falha, apagar a constante correspondente na mesma mudança.

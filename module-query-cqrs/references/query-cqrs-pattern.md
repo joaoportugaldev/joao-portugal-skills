@@ -138,13 +138,13 @@ export interface ListarCartoesIn {
 export type ListarCartoesOut = PaginatedResultDTO<CartaoDTO>;
 
 export class ListarCartoesUseCase implements UseCase<ListarCartoesIn, ListarCartoesOut> {
-  constructor(private readonly listagem: ListagemCartoesQuery) {}
+  constructor(private readonly listagemCartoesQuery: ListagemCartoesQuery) {}
 
   async execute({ bandeira, busca, page = DEFAULT_PAGE, pageSize = DEFAULT_PAGE_SIZE }: ListarCartoesIn): Promise<Result<ListarCartoesOut>> {
     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1) {
       return Result.fail("cartao.paginacao-invalida");
     }
-    return this.listagem.execute({ bandeira, busca: busca?.trim() || undefined, page, pageSize });
+    return this.listagemCartoesQuery.execute({ bandeira, busca: busca?.trim() || undefined, page, pageSize });
   }
 }
 ```
@@ -203,12 +203,43 @@ export class ListagemCartoesQueryKnex implements ListagemCartoesQuery {
 - Listagem paginada com valores padrão, filtros combinados, totais, ordem estável entre páginas, página vazia e parâmetros inválidos.
 - Se houver formatação adicional no use case (ex.: preço formatado), testar projeção final.
 
+## Decisão de negócio não fica no adaptador
+
+Incorreto: a consulta decide se o cartão está válido. A regra de validade fica escondida no backend e não é testada com o domínio.
+
+```ts
+// provider/cartao-valido.query.ts
+export interface CartaoValidoQuery extends Query<{ id: string }, { valido: boolean }> {}
+
+// adaptador
+const row = await this.conexao("cartao").where("id", id).first();
+return Result.ok({ valido: !row.bloqueado && new Date(row.validade) >= new Date() });
+```
+
+Correto: a consulta devolve os dados, e o caso de uso pede a decisão à entidade.
+
+```ts
+// provider/buscar-cartao-por-id.query.ts
+export interface BuscarCartaoPorIdQuery extends Query<{ id: string }, CartaoDTO | null> {}
+
+// use-case/verificar-validade-do-cartao.use-case.ts (trecho)
+const encontrado = await this.buscarCartaoPorIdQuery.execute({ id });
+if (encontrado.isFailure) return encontrado.withFail;
+if (!encontrado.instance) return Result.fail("cartao.nao-encontrado");
+const cartao = Cartao.tryCreate(encontrado.instance);
+if (cartao.isFailure) return cartao.withFail;
+return Result.ok({ valido: cartao.instance.estaValidoEm(hoje) });
+```
+
+Filtros que o banco aplica para montar uma listagem (`WHERE status = 'ATIVO'`) continuam no adaptador: eles selecionam dados, não decidem uma regra.
+
 ## Armadilhas comuns
 
 - Expor no contrato do Repository buscas além de `findById`.
 - Injetar uma Query de busca por ID em um caso de uso que já recebe o Repository da mesma entidade. O `findById` do Repository já faz essa leitura.
 - Retornar uma entidade em uma Query que deve entregar DTO.
 - Colocar regra de escrita numa query.
+- Decidir regra de negócio ou montar objeto de valor no adaptador da query.
 - Acoplar DTO de leitura à estrutura de banco.
 - Misturar responsabilidades (query fazendo comando).
 - Chamar a entrada da query de `XxxFiltroDTO` ou colocá-la em `dto/`. O nome é `<NomeDaQuery>In`, no arquivo da query.

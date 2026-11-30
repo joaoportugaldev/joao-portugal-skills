@@ -23,6 +23,8 @@ Definir repositórios de módulo que exponham os comandos de persistência e, qu
 - Declarar as demais leituras (`findAll`, listagens, filtros, projeções, verificações de existência) em contratos `*Query` em arquivos `*.query.ts`.
 - A Query de busca por ID (`buscar-xxx-por-id.query.ts`) atende o contexto de leitura, como um caso de uso `obter-xxx-por-id`. Caso de uso de leitura não depende do Repository.
 - Um caso de uso que já recebe o Repository de uma entidade carrega essa entidade com o `findById` dele; não injetar também uma Query por ID da mesma entidade. Um caso de uso de escrita pode receber uma Query por ID por outro motivo, como ler uma entidade cujo Repository ele não recebe.
+- Os comandos padrão são `create`, `update` e `delete`, cada um recebendo o DTO principal (`delete` recebe o id). Um comando com nome do domínio é aceito quando os nomes padrão não descrevem a operação, como um `salvar` único que grava o agregado inteiro comparando a revisão esperada, ou `marcarComoPago`. Esse comando recebe um DTO declarado em `dto/`, e o estado dentro dele continua sendo produzido pela entidade.
+- Exportar a classe do adaptador com export nomeado, sem `export default`.
 - Proteger na escrita as invariantes que exigem atomicidade, como unicidade ou atualização condicionada ao estado esperado.
 
 ## Workflow

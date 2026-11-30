@@ -132,6 +132,39 @@ if (salva.isFailure) return salva.withFail;
 return Result.ok(Reserva.toDTO(cancelada.instance));
 ```
 
+## Comando com nome do domínio
+
+Quando o agregado é gravado inteiro em uma única operação, com controle de concorrência por revisão, `create` e `update` separados não descrevem a operação. Nesse caso use um comando com nome do domínio, recebendo um DTO próprio em `dto/`:
+
+```ts
+// reserva/dto/salvar-reserva.dto.ts
+import type { ReservaDTO } from "./reserva.dto";
+
+export interface SalvarReservaDTO {
+  /** Sempre produzido por `Reserva.toDTO`. */
+  estado: ReservaDTO;
+  /** Ausente na primeira gravação. A escrita falha se a revisão gravada for outra. */
+  revisaoEsperada?: number;
+}
+```
+
+```ts
+// reserva/provider/reserva.repository.ts
+export interface ReservaRepository {
+  findById(id: string): Promise<Result<ReservaDTO | null>>;
+  /** Grava a reserva inteira. Devolve `reserva.conflito-revisao` se outra gravação chegou antes. */
+  salvar(entrada: SalvarReservaDTO): Promise<Result<ReservaDTO>>;
+  delete(id: string): Promise<Result<boolean>>;
+}
+```
+
+```ts
+// no caso de uso
+const salva = await this.repository.salvar({ estado: Reserva.toDTO(cancelada.instance), revisaoEsperada });
+```
+
+Não misture os dois estilos no mesmo repositório: ou `create` e `update`, ou o comando único de gravação.
+
 ## Papel do Repository
 
 - Encapsular a persistência do estado do agregado, recebido como DTO.
@@ -177,6 +210,8 @@ return Result.ok(Reserva.toDTO(cancelada.instance));
 - Receber ou devolver a entidade em um método do contrato. A porta troca só DTO.
 - Criar `toDomain` no mapper ou montar entidade no adaptador.
 - Gravar um DTO montado à mão no caso de uso, em vez do produzido por `Entidade.toDTO`.
+- Usar `export default` na classe do adaptador.
+- Alterar à mão o DTO produzido pela entidade antes de gravar (`{ ...Reserva.toDTO(reserva), revisao: n + 1 }`). A mudança de estado pertence a um método da entidade.
 - Depender apenas de uma consulta prévia para garantir uma invariante sujeita a concorrência.
 - Acoplar use case ao ORM em vez da interface.
 - Não normalizar dados ao mapear domínio.

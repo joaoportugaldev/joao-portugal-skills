@@ -179,6 +179,49 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 - Backend adapters do not build entities: the mapper has `toTable(dto)` and `toDTO(row)`, and no `toDomain`.
 - Inside the domain, entities, value objects and domain services exchange model objects. An entity method
   returns `Result` of the entity; a domain service may receive an entity or a value object.
+- Repository commands are `create`, `update` and `delete` by default, each receiving the main DTO (`delete`
+  receives the id). A command named after the domain is allowed when the default names do not describe the
+  operation: for example a single `salvar` that writes the whole aggregate and compares an expected revision,
+  or `marcarComoPago`. Such a command receives a DTO declared in `dto/` and follows the same rule: the state
+  inside it is produced by the entity.
+- A backend adapter does not apply business rules and does not build value objects to decide something. A
+  query returns the data; the decision (is it active, is it expired, may it be changed) is taken by a use
+  case, an entity, a value object or a domain service. A query output that carries a decision
+  (`{ vigente: boolean }`) is a sign that a rule has moved into the adapter.
+
+## 4.8 Declarations, exports and dependency names
+
+- Use named exports. `export default` is used only when a framework or tool requires it (for example a
+  Next.js page or a config file).
+- A DTO that describes an object is declared with `interface`. Use `type` only for what `interface` cannot
+  express: a union, a string-literal type, or a type derived with `Pick`, `Omit` or `Partial`.
+- A constructor dependency is named after the port it holds. A repository is `repository` when the use
+  case has only one, or `xxxRepository`; a query is named after the query, ending in `Query`
+  (`listagemPedidosQuery`, `buscarClienteQuery`). The word `repository` (or `repositorio`) never names a
+  query or a provider.
+
+## 4.9 Tests of a domain package
+
+- `test/<aggregate>/` mirrors `src/<aggregate>/`, with one subfolder per kind of file:
+  `src/pedido/use-case/cancelar-pedido.use-case.ts` is tested in
+  `test/pedido/use-case/cancelar-pedido.use-case.test.ts`, `src/pedido/model/pedido.entity.ts` in
+  `test/pedido/model/pedido.entity.test.ts`, `src/pedido/service/frete.service.ts` in
+  `test/pedido/service/frete.service.test.ts`.
+- The test file repeats the exact name of the tested file and adds `.test.ts`. Do not shorten or change the
+  type suffix (`cancelar-pedido.usecase.test.ts` is wrong).
+- Test doubles of an aggregate live in `src/<aggregate>/mock/`, so tests of other packages can reuse them:
+  the in-memory repository (`in-memory-pedido.repository.ts`, class `PedidoRepositoryEmMemoria`) and the
+  builders (`pedido.builder.ts`, class `PedidoBuilder`). They are exported only through the testing entry
+  point of the package (`src/testing/index.ts`, imported as `<package>/testing`), never through the barrel of
+  the aggregate or of the package. Production code never imports from `mock/` or from the testing entry point.
+- The in-memory repository implements the real port and stores DTOs, like the real adapter. Use it in use
+  case tests instead of an object literal with `jest.fn()` per test. Use `jest.fn()` or `jest.spyOn` only
+  to force a dependency to fail or to fake an external provider.
+- A builder creates a valid entity for tests. It is a class `XxxBuilder` with `static criar()`, which starts
+  from valid default props; chainable `comXxx(valor)` and `semXxx()` methods, which change one prop; and the
+  terminal methods `agora()`, which returns the entity, and `dto()`, which returns `Entidade.toDTO` of it.
+  A test states only the props that matter to its scenario and takes the rest from the builder. Do not
+  repeat a full props literal in each test.
 
 ## 5. Skill Authoring Rules
 
