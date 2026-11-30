@@ -42,6 +42,7 @@ Principais skills disponíveis neste repositório:
 - `module-query-cqrs`: consultas de leitura no padrão CQRS
 - `backend-controller`: camada HTTP/NestJS
 - `aggregate-review`: revisão de um agregado contra os padrões, com script de checagens e roteiro de julgamento (somente leitura)
+- `aggregate-refactor`: refatoração de um agregado existente até o padrão, em fatias validadas pela `aggregate-review`
 
 Também existem skills utilitárias para fluxo OpenSpec:
 

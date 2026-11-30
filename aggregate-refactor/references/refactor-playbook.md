@@ -1,0 +1,115 @@
+# Playbook de refatoração de agregado
+
+Os exemplos usam um pacote `vendas` com o agregado `pedido`. Troque pelos nomes do projeto.
+
+## 1. Linha de base
+
+Rode e anote o resultado de cada comando antes de tocar no código:
+
+```bash
+npm run build -w @namespace/vendas
+npm test -w @namespace/vendas
+npm run build -w backend
+npm run test:unit -w backend
+node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module vendas --aggregate pedido --backend apps/backend/src/modules/vendas/pedido --json
+```
+
+Inclua os testes de arquitetura, de integração e dos consumidores (frontend, SDK) quando o projeto tiver. Registre assim:
+
+| Comando | Resultado antes |
+| --- | --- |
+| Build de `vendas` | passou |
+| Testes de `vendas` | 61 suítes, 480 testes |
+| Testes unitários do backend | 140 suítes, 790 testes; 1 falha já existente em `relatorio.unit.test.ts` |
+| `aggregate-review` | 86 achados (AR-03: 25, AR-06: 14, AR-13: 15, ...) |
+
+Uma falha que já existe é registrada com o nome do teste. Ela não é corrigida nesta refatoração, a menos que o usuário peça.
+
+## 2. Inventário
+
+Preencha uma tabela por tipo de peça. O objetivo é saber o tamanho do trabalho e o que é contrato público.
+
+| Peça | O que levantar |
+| --- | --- |
+| Casos de uso | Nome, entrada, saída, portas que recebe, quem chama (controller, worker, outro agregado) |
+| Portas | Métodos de cada repositório, consulta e provider; quais são leituras e quais são escritas |
+| DTOs | Quem produz e quem consome; qual é o DTO da entidade |
+| Serviços e utilitários | Regras compartilhadas, funções soltas, conversores |
+| Falhas | Classes de erro, `throw`, códigos emitidos e onde são tratados |
+| Adaptadores do backend | Repositórios, consultas, mappers, providers; onde montam entidade |
+| Rotas HTTP | Método, caminho, formato da resposta de sucesso e de erro |
+| Consumidores | Arquivos de frontend, SDK, workers e outros agregados que importam do agregado |
+| Testes | Arquivos, o que simulam e como (repositório em memória ou objeto literal) |
+
+Marque como **público** tudo o que é importado fora do pacote ou exposto por HTTP. Mudar um contrato público é uma decisão do usuário.
+
+## 3. Ordem das fatias
+
+A ordem vai de dentro para fora: primeiro o que não tem dependentes, por último o que é visível de fora. Agregados pequenos podem juntar fatias vizinhas; agregados grandes dividem a fatia 4 por grupo de casos de uso.
+
+| # | Fatia | O que faz | Skills | Pronto quando |
+| --- | --- | --- | --- | --- |
+| 1 | Modelo e falhas | Entidades e objetos de valor com construtor privado, `tryCreate` devolvendo `Result` e `toDTO`. Troca classes de erro e `throw` por códigos em `Result`. | `module-entity`, `module-value-object` | Nenhum `throw` ou classe de erro em `model/`; testes do modelo passam |
+| 2 | DTOs e portas | Um DTO por arquivo, DTO principal `<Entidade>DTO`. Repositório com `findById` e comandos recebendo DTO. Cada leitura vira uma consulta que estende `Query`. | `module-dto`, `module-repository`, `module-query-cqrs` | AR-02, AR-04, AR-08, AR-09, AR-11 e AR-14 zerados |
+| 3 | Serviços | Regras compartilhadas viram classes `XxxService`. Somem `*.util.ts`, conversores e funções soltas. | `module-domain-service` | AR-01 e AR-07 zerados |
+| 4 | Casos de uso | Cada operação vira `XxxUseCase implements UseCase<XxxIn, XxxOut>`, sem `try`/`catch`, lendo pelo repositório ou por consulta e gravando `Entidade.toDTO`. Comece pelos de leitura. | `module-use-case` | AR-03, AR-05, AR-06, AR-10, AR-12 e AR-15 zerados; AR-13 zerado no domínio |
+| 5 | Dublês e testes | Repositório em memória e builders em `src/<agregado>/mock/`. Testes espelham `src/` e trocam objetos literais pelo repositório em memória. | `module-use-case`, `module-entity` | AR-16, AR-17 e AR-18 zerados |
+| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result` e não montam entidade nem decidem regra. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 e AR-20 zerados; AR-13 zerado nos adaptadores |
+| 7 | Composição e controller | Casos de uso construídos na raiz de composição e injetados direto. Sai a Facade. Controller só converte requisição e resposta. | `backend-controller` | Nenhuma Facade ou classe intermediária; rotas respondem como antes |
+| 8 | Consumidores | Frontend, SDK, workers e outros agregados acompanham os contratos que mudaram. | as do consumidor | Build e testes dos consumidores passam |
+| 9 | Aceite final | Revisão completa com `aggregate-review` e repetição da linha de base. | `aggregate-review` | Zero achados, roteiro de julgamento sem divergência aberta, linha de base igual ou melhor |
+
+Durante as fatias 1 a 6, a Facade e os exports antigos podem continuar existindo como ponte para os consumidores. Eles só saem na fatia 7 ou 8, quando o último consumidor migrar. Registre cada ponte temporária e a fatia em que ela sai.
+
+Os testes (fatia 5) acompanham cada fatia anterior no que for preciso para continuar passando; a fatia 5 é onde a reorganização da pasta de testes e a troca dos dublês são concluídas.
+
+## 4. Critério de aceite de cada fatia
+
+Ao terminar uma fatia, faça nesta ordem e registre:
+
+1. Build do pacote e do backend.
+2. Testes do pacote e testes unitários do backend. O número de testes só cai quando um teste foi movido ou unido, nunca apagado; explique cada diferença.
+3. Script de `aggregate-review`. Compare a contagem por regra com a da fatia anterior. Uma regra que subiu precisa de explicação.
+4. Busca pelo que a fatia deveria eliminar (por exemplo, o nome da classe de erro removida). O resultado esperado é zero.
+
+Modelo de registro:
+
+| Fatia | Build | Testes do pacote | Backend unitário | Achados | Observação |
+| --- | --- | --- | --- | --- | --- |
+| Base | ok | 480 | 790 | 86 | |
+| 1 Modelo e falhas | ok | 480 | 790 | 71 | AR-06 de 14 para 0 |
+| 2 DTOs e portas | ok | 482 | 790 | 44 | Dois testes novos para o DTO principal |
+
+## 5. Decisões que são do usuário
+
+Apresente antes de implementar, com a situação atual, as opções e a sua recomendação:
+
+- **Formato de erro HTTP.** Trocar exceções por `Result` costuma mudar o corpo ou o status da resposta de erro. Mostre o antes e o depois de uma rota.
+- **Códigos de falha.** Renomear um código que o frontend usa para escolher a mensagem quebra a tela.
+- **Nomes públicos.** Renomear um DTO, um enum ou um caso de uso importado por outro pacote.
+- **Comando do repositório.** `create`/`update`/`delete` ou um comando único com revisão esperada, quando o agregado é gravado inteiro.
+- **Desfechos que hoje são erro.** Um "precisa de confirmação" que hoje é exceção passa a ser sucesso com `status`. O cliente HTTP precisa acompanhar.
+
+Registre cada decisão tomada, com a data e o motivo, junto do plano.
+
+## 6. Armadilhas conhecidas
+
+- **Validação que some junto com a entidade no adaptador.** Se o repositório antigo montava a entidade antes de gravar, ele também validava o estado. Ao passar a gravar o DTO, confirme que todo caso de uso produz esse DTO com `Entidade.toDTO`; caso contrário, um estado inválido passa a ser gravado.
+- **Projeção calculada no adaptador.** Uma listagem que devolvia campos calculados pela entidade passa a devolver o DTO principal, e o caso de uso de leitura calcula a projeção. Confira todos os consumidores da consulta.
+- **Revisão contada duas vezes.** Dois métodos da entidade aplicados em sequência podem incrementar a revisão duas vezes. Não corrija o número no DTO à mão; crie um método da entidade para a operação composta.
+- **Mensagem da exceção virando código.** `Result.tryAsync` usa a mensagem de uma exceção inesperada como código de falha. Onde o código antigo devolvia um código fixo para qualquer exceção, isso muda o que o cliente recebe: decida e registre.
+- **Constantes de erro mortas.** Depois de trocar exceções por códigos, procure cada constante de erro no projeto e apague as que ninguém emite.
+- **Teste que passa por coincidência.** Uma comparação com `toEqual` entre dois DTOs diferentes pode passar quando os campos extras são `undefined`. Depois de mudar o tipo de retorno de uma porta, releia as asserções que a usam.
+- **Dublê que ninguém recebe.** Ao mudar o construtor de um caso de uso, sobra no teste um `jest.fn()` que não é mais passado a ele, com uma asserção `not.toHaveBeenCalled()` que passa sempre. Remova os dois.
+- **Tipos estruturais.** O TypeScript aceita uma entidade onde a porta espera o DTO, se a entidade tiver os mesmos campos. O compilador não avisa; o script de `aggregate-review` e a revisão avisam.
+- **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
+
+## 7. Relatório final
+
+Entregue, nesta ordem:
+
+1. O que o agregado passou a ser, em uma ou duas frases, e o resultado do aceite (achados antes e depois).
+2. Mudanças de comportamento, se houve, cada uma com a decisão que a autorizou.
+3. A tabela de validação: os comandos da linha de base, com o resultado antes e depois.
+4. O que não foi validado.
+5. Divergências fora do escopo que você anotou (outros agregados, falhas que já existiam).

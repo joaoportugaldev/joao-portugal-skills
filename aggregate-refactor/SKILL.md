@@ -1,0 +1,56 @@
+---
+name: aggregate-refactor
+description: >-
+  Refatore um agregado existente (domínio, adaptadores do backend e os consumidores afetados, incluindo frontend e SDK) até ele seguir os padrões de skills-standards.md, em fatias pequenas e validadas, preservando o comportamento. Use quando o pedido envolver "refatorar o agregado", "migrar o agregado para o padrão", "adequar o agregado", "tirar a facade", ou corrigir o resultado de uma revisão com muitas divergências. Para criar um agregado novo, use module-aggregate. Para só apontar divergências, use aggregate-review.
+---
+
+# Aggregate Refactor
+
+## Overview
+
+Leve um agregado do padrão antigo ao padrão de [skills-standards.md](../skills-standards.md) sem mudar o que ele faz. Esta skill orquestra: ela define a ordem do trabalho, o tamanho das fatias e o critério de aceite. As regras de cada peça continuam nas skills `module-*` e `backend-*`, e a verificação é feita com [aggregate-review](../aggregate-review/SKILL.md).
+
+O trabalho termina quando o script de `aggregate-review` devolve zero achados, o roteiro de julgamento não tem divergência aberta e todos os testes que passavam antes continuam passando.
+
+## Entradas
+
+- Pacote de domínio e nome do agregado.
+- Pasta dos adaptadores do backend desse agregado.
+- Consumidores conhecidos (frontend, SDK, workers, outros agregados). Se não forem informados, descubra-os no inventário.
+
+## Princípios
+
+- **Comportamento preservado.** Regras de negócio, permissões, rotas, dados persistidos e mensagens visíveis ao usuário não mudam, salvo decisão explícita do usuário. Uma mudança de comportamento que a refatoração exigir é apresentada antes, não descoberta depois.
+- **Uma fatia de cada vez.** Cada fatia compila, passa nos testes e é verificada antes da próxima começar. Não acumule várias fatias sem validar.
+- **Critério de aceite objetivo.** Ao fim de cada fatia, rode o script de `aggregate-review` e compare o número de achados com o da fatia anterior: ele só pode cair.
+- **Sem refatoração oportunista.** Outros agregados só mudam onde consomem o que mudou neste. Anote o que encontrar fora do escopo; não corrija.
+- **Testes migram junto.** O teste de um arquivo é ajustado na mesma fatia que o arquivo. Nenhum teste é apagado para a fatia passar.
+
+## Workflow
+
+Leia [refactor-playbook.md](references/refactor-playbook.md) antes de começar. Ele tem o modelo de inventário, a ordem das fatias com o critério de cada uma e as armadilhas conhecidas.
+
+1. **Linha de base.** Rode o build e os testes do pacote, do backend e dos consumidores, e anote os resultados e as falhas que já existem. Rode o script de `aggregate-review` com `--json` e guarde a contagem de achados por regra. Sem linha de base não é possível distinguir o que você quebrou do que já estava quebrado.
+2. **Inventário.** Liste casos de uso, portas, DTOs, serviços, erros, adaptadores, rotas, consumidores e testes do agregado, e classifique cada contrato como interno ou público (usado fora do pacote ou exposto por HTTP).
+3. **Decisões.** Leve ao usuário, antes de implementar, tudo o que muda um contrato público ou um comportamento: formato de resposta HTTP, códigos de erro, nomes exportados usados por outros pacotes. Não decida isso sozinho.
+4. **Plano em fatias.** Monte as fatias na ordem do playbook, adaptando ao tamanho do agregado. Quando o projeto usa OpenSpec e a refatoração muda contratos, registre a mudança com `openspec-propose`: o inventário vai para o `design.md`, as fatias para o `tasks.md` e os critérios de aceite para o fim do `tasks.md`.
+5. **Execução.** Para cada fatia: implemente seguindo a skill da peça (`module-entity`, `module-dto`, `module-repository`, `module-query-cqrs`, `module-use-case`, `module-domain-service`, `backend-controller`, `backend-provider`), ajuste os testes, rode a validação da fatia e o script de `aggregate-review`, e registre o resultado. Se a fatia revelar uma decisão que não estava prevista, pare e registre-a antes de seguir.
+6. **Consumidores.** Ajuste frontend, SDK, workers e outros agregados onde eles consomem contratos que mudaram. No frontend, limite-se ao necessário para acompanhar o contrato (tipos, nomes importados, formato de resposta e tratamento de erro); não reorganize o módulo de frontend.
+7. **Aceite final.** Faça a revisão completa com `aggregate-review` (script e roteiro de julgamento), rode todos os comandos da linha de base de novo e compare. Relate o que mudou, o que não foi validado e as divergências fora do escopo que você anotou.
+
+## Quando parar e perguntar
+
+- A refatoração exige mudar resposta HTTP, código de erro ou nome público usado fora do pacote.
+- Um teste só passa se a asserção for enfraquecida ou removida.
+- Uma regra de `skills-standards.md` conflita com um comportamento que precisa ser preservado.
+- A linha de base já está vermelha em algo que o agregado usa.
+
+## References
+
+- [refactor-playbook.md](references/refactor-playbook.md): inventário, ordem das fatias, critério de aceite e armadilhas.
+- [aggregate-review](../aggregate-review/SKILL.md): verificação de cada fatia e do resultado final.
+- [skills-standards.md](../skills-standards.md): fonte das regras.
+
+## Global Standards
+
+Siga as convenções de `../skills-standards.md`. Responda no idioma do projeto consumidor e use o vocabulário do domínio.
