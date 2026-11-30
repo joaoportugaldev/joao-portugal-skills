@@ -155,6 +155,25 @@ and external contracts are translated by backend mappers and provider adapters.
   adapters (reading rows, building a page, extracting the actor from the request) is named `<name>.util.ts`.
   A name without a type suffix (`paginacao-pedidos.ts`) or with only the technology (`paginacao-pedidos.knex.ts`)
   is not allowed.
+- The class of an adapter is named after the port it implements plus the technology, and the file repeats
+  it: port `ExclusaoPedidoRepository`, class `ExclusaoPedidoRepositoryKnex`, file
+  `exclusao-pedido.repository.knex.ts`. A class `ExclusaoPedidoKnex` in that file is wrong.
+- An adapter that catches a technology exception keeps the cause. The `catch` names the error, records it
+  with the project's logger (`console.error` when the project has none) together with the failure code, and
+  only then returns `Result.fail` with the code. A `catch` without a variable (`catch {`) is not allowed in
+  an adapter: it turns a database or network failure into a code with no trace of what happened.
+
+  ```ts
+  async update(dto: PedidoDTO): Promise<Result<PedidoDTO>> {
+      try {
+          await this.conexao("pedido").where({ id: dto.id }).update(PedidoMapper.toTable(dto));
+          return Result.ok(dto);
+      } catch (error) {
+          console.error("pedido.falha-ao-persistir", error);
+          return Result.fail("pedido.falha-ao-persistir");
+      }
+  }
+  ```
 
 ## 4.7 What crosses a port is data
 
@@ -193,6 +212,28 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
   query returns the data; the decision (is it active, is it expired, may it be changed) is taken by a use
   case, an entity, a value object or a domain service. A query output that carries a decision
   (`{ vigente: boolean }`) is a sign that a rule has moved into the adapter.
+- An invariant that two simultaneous requests could break (uniqueness, one open item per customer) is
+  protected by a database constraint, created by a new migration. The adapter only translates the violation
+  of that constraint into a failure code. The adapter does not repeat a validation that a use case already
+  makes, does not run the check again inside a transaction, and does not lock a table (`LOCK TABLE`) to
+  serialize writes. A rule written once in the use case and once in the adapter will drift apart.
+
+  ```ts
+  // Use case: the rule, stated once.
+  const duplicado = await this.buscarPedidoPorNumeroQuery.execute({ numero: dto.numero });
+  if (duplicado.instance) return Result.fail("pedido.numero-ja-cadastrado");
+
+  // Adapter: only translates the unique index created by a migration.
+  } catch (error) {
+      if (ehViolacaoDeUnicidade(error, "uq_pedido_numero")) return Result.fail("pedido.numero-ja-cadastrado");
+      console.error("pedido.falha-ao-persistir", error);
+      return Result.fail("pedido.falha-ao-persistir");
+  }
+  ```
+
+  When no constraint can express the rule (for example a comparison by part of a text), or when existing
+  rows might violate the new constraint, do not improvise in the adapter: keep the check only in the use
+  case and report the gap, so the owner of the data decides about the migration.
 
 ## 4.8 Declarations, exports and dependency names
 
@@ -202,8 +243,11 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
   express: a union, a string-literal type, or a type derived with `Pick`, `Omit` or `Partial`.
 - A constructor dependency is named after the port it holds. A repository is `repository` when the use
   case has only one, or `xxxRepository`; a query is named after the query, ending in `Query`
-  (`listagemPedidosQuery`, `buscarClienteQuery`). The word `repository` (or `repositorio`) never names a
-  query or a provider.
+  (`listagemPedidosQuery`, `buscarClienteQuery`); a provider is named after the provider, ending in
+  `Provider`. The word `repository` (or `repositorio`) never names a query or a provider. The name is the
+  port name with a lowercase first letter, not a translation or an abbreviation of it:
+  `ExclusaoPedidoRepository` is held by `exclusaoPedidoRepository`, never by `exclusaoPedido`,
+  `repositorioPedido` or `pedidos`.
 
 ## 4.9 Tests of a domain package
 
@@ -222,6 +266,10 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 - The in-memory repository implements the real port and stores DTOs, like the real adapter. Use it in use
   case tests instead of an object literal with `jest.fn()` per test. Use `jest.fn()` or `jest.spyOn` only
   to force a dependency to fail or to fake an external provider.
+- The in-memory repository has the methods of the port and nothing left from an older contract. When the
+  port loses a method (`obterVarias`, `salvar`), the in-memory class loses it too; a test that still needs
+  the listing uses the in-memory double of the query. A double of a query is a class named after the query
+  plus `EmMemoria` (`ListagemPedidosQueryEmMemoria`) that reads from the in-memory repository.
 - A builder creates a valid entity for tests. It is a class `XxxBuilder` with `static criar()`, which starts
   from valid default props; chainable `comXxx(valor)` and `semXxx()` methods, which change one prop; and the
   terminal methods `agora()`, which returns the entity, and `dto()`, which returns `Entidade.toDTO` of it.

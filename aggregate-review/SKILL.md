@@ -26,7 +26,7 @@ Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado 
    node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module vendas --aggregate pedido --backend apps/backend/src/modules/vendas/pedido
    ```
 
-   Ele lista os achados por regra (`AR-01` a `AR-20`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída.
+   Ele lista os achados por regra (`AR-01` a `AR-22`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída.
 3. Confira cada achado do script abrindo o arquivo. O script usa expressões regulares: descarte os falsos positivos e diga quais descartou e por quê.
 4. Faça as checagens de julgamento de [review-checklist.md](references/review-checklist.md). Elas cobrem o que o script não enxerga, como regra de negócio no lugar errado.
 5. Rode o build e os testes do pacote e, se houver, os testes de arquitetura do projeto. Uma revisão que só lê o código não prova que ele funciona.

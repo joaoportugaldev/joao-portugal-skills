@@ -54,7 +54,7 @@ A ordem vai de dentro para fora: primeiro o que não tem dependentes, por últim
 | 3 | Serviços | Regras compartilhadas viram classes `XxxService`. Somem `*.util.ts`, conversores e funções soltas. | `module-domain-service` | AR-01 e AR-07 zerados |
 | 4 | Casos de uso | Cada operação vira `XxxUseCase implements UseCase<XxxIn, XxxOut>`, sem `try`/`catch`, lendo pelo repositório ou por consulta e gravando `Entidade.toDTO`. Comece pelos de leitura. | `module-use-case` | AR-03, AR-05, AR-06, AR-10, AR-12 e AR-15 zerados; AR-13 zerado no domínio |
 | 5 | Dublês e testes | Repositório em memória e builders em `src/<agregado>/mock/`. Testes espelham `src/` e trocam objetos literais pelo repositório em memória. | `module-use-case`, `module-entity` | AR-16, AR-17 e AR-18 zerados |
-| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result` e não montam entidade nem decidem regra. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 e AR-20 zerados; AR-13 zerado nos adaptadores |
+| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result`, registram a causa de cada exceção e não montam entidade nem decidem regra. Classe com o nome da porta mais a tecnologia. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 a AR-22 zerados; AR-13 zerado nos adaptadores |
 | 7 | Composição e controller | Casos de uso construídos na raiz de composição e injetados direto. Sai a Facade. Controller só converte requisição e resposta. | `backend-controller` | Nenhuma Facade ou classe intermediária; rotas respondem como antes |
 | 8 | Consumidores | Frontend, SDK, workers e outros agregados acompanham os contratos que mudaram. | as do consumidor | Build e testes dos consumidores passam |
 | 9 | Aceite final | Revisão completa com `aggregate-review` e repetição da linha de base. | `aggregate-review` | Zero achados, roteiro de julgamento sem divergência aberta, linha de base igual ou melhor |
@@ -97,6 +97,8 @@ Estas situações aparecem em quase toda refatoração. A resposta já existe: a
 | O acesso passa por uma Facade | Remover a Facade; injetar os casos de uso direto no controller, worker ou adaptador | 4.5 |
 | O repositório mistura leituras e escritas, ou devolve a entidade | `findById` e comandos com DTO; demais leituras viram consultas | 4.7 |
 | Uma consulta ou repositório do backend decide uma regra | Mover a decisão para o domínio; a consulta devolve dados | 4.7 |
+| Dois pedidos simultâneos poderiam quebrar uma regra de unicidade, e o banco não tem a restrição | Manter a checagem só no caso de uso, como já era. Não repetir a checagem no adaptador nem travar a tabela. Anotar a falta do índice no relatório final | 4.7 |
+| O adaptador antigo deixava a exceção do banco subir, e agora devolve `Result` | O `catch` registra o erro original e devolve o código | 4.6 |
 
 Se uma dessas mudanças altera o que o frontend ou o SDK recebem, isso faz parte da refatoração: está previsto na fatia de consumidores.
 
@@ -130,6 +132,10 @@ Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` 
 - **Teste que passa por coincidência.** Uma comparação com `toEqual` entre dois DTOs diferentes pode passar quando os campos extras são `undefined`. Depois de mudar o tipo de retorno de uma porta, releia as asserções que a usam.
 - **Dublê que ninguém recebe.** Ao mudar o construtor de um caso de uso, sobra no teste um `jest.fn()` que não é mais passado a ele, com uma asserção `not.toHaveBeenCalled()` que passa sempre. Remova os dois.
 - **Tipos estruturais.** O TypeScript aceita uma entidade onde a porta espera o DTO, se a entidade tiver os mesmos campos. O compilador não avisa; o script de `aggregate-review` e a revisão avisam.
+- **Exceção que desaparece.** Ao trocar `throw` por `Result` no adaptador, um `catch {` vazio apaga a causa do erro: o cliente recebe um código e o log fica sem nada. Todo `catch` de adaptador nomeia o erro e o registra.
+- **Proteger concorrência no lugar errado.** Ao ver que a checagem de duplicidade do caso de uso não protege contra dois pedidos simultâneos, a tentação é repeti-la no repositório, dentro de uma transação com trava. Isso duplica a regra. A proteção é um índice do banco; se ele não existe, a refatoração não o cria por conta própria: mantém o comportamento anterior e relata a lacuna.
+- **Dublê com o contrato antigo.** O repositório em memória ganha os métodos novos da porta, mas os antigos continuam lá e os testes seguem usando. Remova os métodos que a porta não tem mais e troque os testes para a porta ou para o dublê da consulta.
+- **Sobras fora da pasta espelhada.** Testes antigos do agregado em pastas genéricas (`test/data/`, `test/model/`, raiz de `test/`) não são vistos pelo script. Procure pelo nome do agregado em toda a pasta `test/` e mova ou apague o que sobrou.
 - **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
 
 ## 7. Relatório final

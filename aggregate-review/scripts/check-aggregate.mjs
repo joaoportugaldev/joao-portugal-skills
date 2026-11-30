@@ -30,6 +30,8 @@ const RULES = {
   'AR-18': { section: '4.9', title: 'Repositório simulado com objeto literal' },
   'AR-19': { section: '4.6', title: 'Arquivo de adaptador com sufixo de tipo' },
   'AR-20': { section: '4.7', title: 'Adaptador monta entidade ou objeto de valor' },
+  'AR-21': { section: '4.6', title: 'catch do adaptador descarta a causa do erro' },
+  'AR-22': { section: '4.7', title: 'Adaptador trava tabela para proteger regra' },
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
@@ -142,6 +144,9 @@ function checkDomain(srcDir, rel) {
           add('AR-15', rel(file), lineOf(), `"${param.name}" guarda ${param.type}; a palavra repository não nomeia consulta nem provider.`)
         } else if (kind === 'Query' && !param.name.endsWith('Query')) {
           add('AR-15', rel(file), lineOf(), `"${param.name}" guarda ${param.type}; use o nome da consulta terminado em Query.`)
+        } else if (param.type.endsWith('Repository') && !/repository$/i.test(param.name)) {
+          const expected = param.type[0].toLowerCase() + param.type.slice(1)
+          add('AR-15', rel(file), lineOf(), `"${param.name}" guarda ${param.type}; use "repository" ou "${expected}".`)
         }
       }
       // AR-12: DTO alterado à mão antes de gravar.
@@ -247,6 +252,15 @@ function checkBackend(backendDir, modelClasses, rel) {
     const relative = path.relative(backendDir, file)
     if (!BACKEND_SUFFIX.test(relative)) add('AR-19', rel(file), 1, 'Arquivo sem sufixo de tipo (ex.: .util.ts, .mapper.ts, .repository.<tecnologia>.ts).')
     each(lines, /^export default\b/, (_m, line) => add('AR-13', rel(file), line, 'Use export nomeado.'))
+    each(lines, /\bcatch\s*\{/, (_m, line) => add('AR-21', rel(file), line, 'catch sem variável. Nomeie o erro, registre a causa e só então devolva o código.'))
+    each(lines, /\bLOCK\s+TABLE\b/i, (_m, line) => add('AR-22', rel(file), line, 'LOCK TABLE no adaptador. Concorrência é protegida por restrição do banco; a regra fica só no caso de uso.'))
+    const kind = /\.(repository|query)\.[a-z0-9-]+\.ts$/.exec(relative)?.[1]
+    if (kind) {
+      const suffix = kind === 'repository' ? 'Repository' : 'Query'
+      each(lines, /^export\s+(?:default\s+)?class\s+(\w+)/, (match, line) => {
+        if (!match[1].includes(suffix)) add('AR-19', rel(file), line, `A classe "${match[1]}" está em um arquivo .${kind}; o nome repete a porta (…${suffix}) mais a tecnologia.`)
+      })
+    }
     each(lines, /\btoDomain\w*\s*\(/, (_m, line) => add('AR-20', rel(file), line, 'toDomain no adaptador. O mapper converte só entre linha e DTO.'))
     if (/\.controller\.ts$/.test(file)) continue
     for (const cls of modelClasses) {

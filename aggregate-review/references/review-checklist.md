@@ -20,12 +20,14 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-12 | 4.7 | `{ ...Entidade.toDTO(x), campo }` em caso de uso |
 | AR-13 | 4.8 | `export default` |
 | AR-14 | 4.8 | `export type XxxDTO = {` em `dto/` |
-| AR-15 | 4.8 | Dependência chamada `repository` guardando consulta ou provider; consulta sem o sufixo `Query` no nome |
+| AR-15 | 4.8 | Dependência chamada `repository` guardando consulta ou provider; consulta sem o sufixo `Query` no nome; repositório guardado em nome que não termina em `Repository` |
 | AR-16 | 4.9 | Arquivo de teste sem arquivo de mesmo caminho e nome em `src/` |
 | AR-17 | 4.9 | Dublê em `test/<agregado>/mock/` |
 | AR-18 | 4.9 | `findById`, `create`, `update` ou `delete` como `jest.fn` em objeto literal |
-| AR-19 | 4.6 | Arquivo de adaptador sem sufixo de tipo |
+| AR-19 | 4.6 | Arquivo de adaptador sem sufixo de tipo; classe em `*.repository.<tecnologia>.ts` sem `Repository` no nome, ou em `*.query.<tecnologia>.ts` sem `Query` |
 | AR-20 | 4.7 | `toDomain` no adaptador, ou adaptador chamando `new`, `create` ou `tryCreate` de entidade ou objeto de valor |
+| AR-21 | 4.6 | `catch {` sem variável em adaptador: a causa do erro é descartada |
+| AR-22 | 4.7 | `LOCK TABLE` em adaptador |
 
 O script não entende TypeScript; ele lê texto. Antes de relatar um achado, abra o arquivo e confirme.
 
@@ -86,12 +88,20 @@ Procure no agregado tipos que o pacote compartilhado já exporta: paginação, `
 
 - O mapper tem `toTable(dto)` e `toDTO(row)`; não tem `toDomain` nem recebe a classe da entidade.
 - O repositório trata exceções da tecnologia com `try`/`catch` e devolve `Result`; não deixa exceção escapar.
-- Invariantes que dependem de concorrência (unicidade, revisão esperada) são protegidas na escrita, não só por uma consulta anterior.
+- Todo `catch` registra o erro original antes de devolver o código (AR-21 pega o `catch {`; aqui confira os que têm variável e não a usam).
+- Invariantes que dependem de concorrência (unicidade, revisão esperada) são protegidas por uma restrição do banco criada por migration; o adaptador só traduz a violação em código de falha.
+- O adaptador não repete uma validação que o caso de uso já faz. Compare o comando `create`/`update` com o caso de uso que o chama: a mesma checagem (duplicidade, vínculo, status) nos dois lugares é divergência, mesmo dentro de uma transação. Remova a do adaptador.
+- Quando falta a restrição do banco e ela não pode ser criada sem decisão (a regra compara por trecho de texto, ou os dados atuais podem violar o índice), relate como lacuna em "Não verificado", não como divergência a corrigir no adaptador.
+
+Exemplo de achado:
+
+> J-08 · 4.7 · `db/pedido.repository.knex.ts:24` · O `create` consulta de novo se o número já existe, dentro de uma transação com `LOCK TABLE`. A regra já está em `criar-pedido.use-case.ts:31`. Remover a checagem e a trava do repositório; falta o índice único `uq_pedido_numero`, que depende de migration.
 
 ### J-09 · Testes (4.9)
 
 - Cada caso de uso tem teste com o caminho feliz, as validações de entrada e a falha de cada dependência.
 - O repositório é a classe em memória; ela implementa a porta real e guarda DTOs.
+- A classe em memória tem só os métodos da porta. Compare com `provider/<entidade>.repository.ts`: método público que a porta não tem (`obterVarias`, `salvar`, `obterPorId`) é sobra do contrato antigo e é divergência.
 - Entidades de teste vêm do builder, com só as props que importam ao cenário.
 - Procure dublês sem efeito: um `jest.fn()` que nenhum caso de uso recebe, com uma asserção `not.toHaveBeenCalled()` que passa sempre.
 
