@@ -53,19 +53,49 @@ Também existem skills utilitárias para fluxo OpenSpec:
 
 ## Como usar como submódulo
 
-Você pode instalar este repositório em `.agents` ou `.claude`, conforme o runtime/agente utilizado no projeto.
+O padrão é instalar em `.agents/skills`, a pasta que os agentes de IA têm em comum (Codex e outros). O Claude Code
+procura as skills em `.claude/skills` e as instruções em `CLAUDE.md`, então ele recebe uma referência para as mesmas
+fontes. Assim há **uma cópia só** das skills e das instruções:
 
-### Opção A: pasta `.agents`
-
-```bash
-git submodule add <URL-DESTE-REPOSITORIO> .agents/skills
-git submodule update --init --recursive
+```text
+.agents/skills/            este repositório, como submódulo
+.claude/skills             link simbólico para ../.agents/skills
+AGENTS.md                  instruções do projeto (fonte única)
+CLAUDE.md                  uma linha: @AGENTS.md
 ```
 
-### Opção B: pasta `.claude`
+### Pelo Poiesis Kit
+
+Com o projeto ativo, abra **Ferramentas › Skills do projeto** e clique em **Instalar**. Ele cria o submódulo, o link e o
+`CLAUDE.md` e faz um commit só com esses arquivos. O mesmo botão atualiza as skills quando há versão nova.
+
+### Pela linha de comando
+
+Na raiz do projeto:
 
 ```bash
-git submodule add <URL-DESTE-REPOSITORIO> .claude/skills
+# 1. as skills
+git submodule add https://github.com/joaoportugaldev/joao-portugal-skills.git .agents/skills
+
+# 2. a referência para o Claude Code
+mkdir -p .claude
+ln -s ../.agents/skills .claude/skills
+[ -e CLAUDE.md ] || echo '@AGENTS.md' > CLAUDE.md
+
+# 3. o commit (-f porque alguns projetos ignoram .claude/ no git)
+git add -f .gitmodules .agents/skills .claude/skills CLAUDE.md
+git commit -m "chore(skills): instalar as skills via submódulo Git"
+```
+
+- O link e o `CLAUDE.md` são versionados no **projeto consumidor**: um submódulo não cria arquivos fora da própria pasta.
+- O passo do `CLAUDE.md` pressupõe que o projeto tem um `AGENTS.md`. Se o projeto já tem um `CLAUDE.md` próprio,
+  acrescente nele a linha `@AGENTS.md`.
+- Se `.claude/skills` já existe como pasta, mova o conteúdo dela antes de criar o link.
+- No Windows, links simbólicos no git exigem o modo de desenvolvedor e `git config core.symlinks true`.
+
+### Depois de clonar um projeto que já usa as skills
+
+```bash
 git submodule update --init --recursive
 ```
 
@@ -74,17 +104,16 @@ git submodule update --init --recursive
 Para atualizar o ponteiro do submódulo para a versão mais recente:
 
 ```bash
-# Exemplo com .agents
 cd .agents/skills
 git checkout main
 git pull origin main
 cd -
 
 git add .agents/skills
-git commit -m "chore(skills): atualiza submódulo skills-ddd-clean"
+git commit -m "chore(skills): atualizar as skills"
 ```
 
-> Se o submódulo estiver em `.claude`, ajuste o caminho nos comandos.
+O link `.claude/skills` acompanha sozinho, porque aponta para a mesma pasta.
 
 ## Como contribuir com novas skills (a partir de outro projeto)
 
@@ -126,7 +155,7 @@ monorepo que usa as skills (modelo em `.env/skills.config.example.json`). Ordem 
 Nenhum namespace de projeto real deve ser versionado neste repositório; use placeholders (`@namespace`, `@my-org`).
 
 Nos comandos documentados, `<SKILLS_DIR>` representa o diretório onde este repositório está montado no projeto
-(`.agents/skills` ou `.claude/skills`, conforme a opção de instalação acima). Os scripts resolvem o próprio caminho
+(`.agents/skills`, no padrão acima). Os scripts resolvem o próprio caminho
 em runtime e funcionam em qualquer local.
 
 Parâmetros principais disponíveis hoje:
