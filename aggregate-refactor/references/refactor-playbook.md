@@ -99,6 +99,7 @@ Estas situações aparecem em quase toda refatoração. A resposta já existe: a
 | Uma consulta ou repositório do backend decide uma regra | Mover a decisão para o domínio; a consulta devolve dados | 4.7 |
 | Dois pedidos simultâneos poderiam quebrar uma regra de unicidade, e o banco não tem a restrição | Manter a checagem só no caso de uso, como já era. Não repetir a checagem no adaptador nem travar a tabela. Anotar a falta do índice no relatório final | 4.7 |
 | O adaptador antigo deixava a exceção do banco subir, e agora devolve `Result` | O `catch` registra o erro original e devolve o código | 4.6 |
+| A porta do repositório tem `findById`, mas nenhum caso de uso o chama | Manter `findById` na porta, no adaptador e no dublê em memória, com teste. Ele faz parte do contrato padrão | 4.7 |
 | A entidade tem `create`, que lança exceção, e a regra proíbe exceção no domínio | Manter `create` e `tryCreate` na entidade. Trocar para `tryCreate` só as chamadas dentro de casos de uso, serviços e métodos de entidade do agregado. Não remover `create` nem migrar quem o chama em outros agregados | 4.4 |
 | Um adaptador monta a entidade (do agregado ou de outro) para normalizar dados ou calcular um campo | A consulta devolve o DTO lido. O caso de uso, ou um serviço de domínio quando vários casos de uso repetem o passo, reconstrói a entidade com `tryCreate` | 4.7 |
 
@@ -141,6 +142,10 @@ Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` 
 - **Sobras fora da pasta espelhada.** Testes antigos do agregado em pastas genéricas (`test/data/`, `test/model/`, raiz de `test/`) não são vistos pelo script. Procure pelo nome do agregado em toda a pasta `test/` e mova ou apague o que sobrou.
 - **Constantes e tipos sem lugar.** Ao desfazer uma pasta `constants/` ou `types/`, a saída não é uma subpasta nova (`model/tabelas/`). Cada arquivo vai direto para `model/` com sufixo de tipo: `tabela-precos.constant.ts`, `codigo-componente.type.ts`.
 - **Formatação fora do escopo.** Ao trocar uma chamada em um arquivo consumidor, altere só as linhas da chamada. Não reformate o resto do arquivo.
+- **Pasta de backend dividida.** Quando os adaptadores do agregado ficam na pasta de outro, rode o script com `--backend-match <agregado>` para medir só os arquivos dele. Não corrija os achados do agregado vizinho: eles são outra refatoração.
+- **Registro com código de um só chamador.** Ao registrar a causa de um erro em um adaptador usado por vários casos de uso, a mensagem do registro nomeia o adaptador, não o código de falha de um dos chamadores.
+- **`null` e `undefined` no mesmo campo.** O mapper devolve um campo vazio no mesmo formato que `Entidade.toDTO` (se a entidade normaliza para `null`, o mapper devolve `null`). Assim o DTO lido do banco e o DTO produzido pela entidade são iguais.
+- **Evidência versionada.** Saída bruta de comando (lista de testes, erros de tipo) usada para comparar antes e depois fica fora do repositório. No documento da fatia entra só o resumo: quantos testes, quais falhas.
 - **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
 
 ## 7. Relatório final

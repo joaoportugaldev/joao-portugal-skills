@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-const usage = 'node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module <pacote> --aggregate <agregado> [--backend <pasta dos adaptadores>] [--json]'
+const usage = 'node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module <pacote> --aggregate <agregado> [--backend <pasta dos adaptadores>] [--backend-match <trecho do caminho>] [--json]'
 
 // Cada regra aponta para a seção de skills-standards.md que a define.
 const RULES = {
@@ -267,10 +267,14 @@ function checkTests(testDir, srcDir, rel) {
   }
 }
 
-function checkBackend(backendDir, modelClasses, rel) {
+function checkBackend(backendDir, modelClasses, rel, match) {
+  let checked = 0
   for (const file of walk(backendDir)) {
-    const { lines } = read(file)
     const relative = path.relative(backendDir, file)
+    // Pasta dividida com outro agregado: só entram os arquivos cujo caminho contém o trecho informado.
+    if (match && !relative.includes(match)) continue
+    checked++
+    const { lines } = read(file)
     if (!BACKEND_SUFFIX.test(relative)) add('AR-19', rel(file), 1, 'Arquivo sem sufixo de tipo (ex.: .util.ts, .mapper.ts, .repository.<tecnologia>.ts).')
     each(lines, /^export default\b/, (_m, line) => add('AR-13', rel(file), line, 'Use export nomeado.'))
     each(lines, /\bcatch\s*\{/, (_m, line) => add('AR-21', rel(file), line, 'catch sem variável. Nomeie o erro, registre a causa e só então devolva o código.'))
@@ -292,6 +296,7 @@ function checkBackend(backendDir, modelClasses, rel) {
       if (!modelClasses.includes(match[1])) add('AR-20', rel(file), line, `O adaptador monta ${match[1]}. A consulta devolve o DTO; quem reconstrói a entidade é o caso de uso ou um serviço de domínio.`)
     })
   }
+  return checked
 }
 
 async function main() {
@@ -300,6 +305,7 @@ async function main() {
       module: { type: 'string' },
       aggregate: { type: 'string' },
       backend: { type: 'string' },
+      'backend-match': { type: 'string' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -319,7 +325,8 @@ async function main() {
   if (values.backend) {
     const backendDir = path.resolve(values.backend)
     if (!fs.existsSync(backendDir)) throw new Error(`Pasta de adaptadores não encontrada: ${values.backend}`)
-    checkBackend(backendDir, modelClasses, rel)
+    const checked = checkBackend(backendDir, modelClasses, rel, values['backend-match'])
+    if (checked === 0) throw new Error(`Nenhum arquivo de adaptador verificado em ${values.backend}. Confira --backend e --backend-match.`)
   }
 
   findings.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line)

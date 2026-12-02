@@ -193,7 +193,8 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 - A repository may expose `findById(id)`, returning `Result` of the state DTO or `null`. It belongs to the
   command context: a use case that changes the aggregate uses it to load the state it will validate and
   change. It is the only read allowed in a repository; listings, filters, projections and existence checks
-  are queries.
+  are queries. `findById` is part of the default port, together with its backend adapter and its in-memory
+  double, even when no use case calls it yet: do not remove it for lack of a consumer.
 - A `BuscarXxxPorIdQuery` (`*.query.ts`) serves the read context: a use case such as `obter-xxx-por-id`,
   whose whole job is to return the data. A read use case does not depend on the repository.
 - A use case that already receives the repository of an entity loads that entity with the repository's
