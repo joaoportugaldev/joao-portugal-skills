@@ -1,0 +1,19 @@
+---
+name: to-prd
+description: Create or update a Product Requirement Document (PRD) as a durable Markdown file from confirmed product decisions. Use when the user asks to draft, revise, or consolidate a PRD; not for implementation plans or technical design.
+---
+
+# Create or update a PRD
+
+Produce one concise product decision that an engineer new to the module can understand without reconstructing the discussion.
+
+## Workflow
+
+1. Identify the product decision, affected actors, owning context, and requested destination. Read repository instructions and nearby product, domain, and decision documents. Inspect implementation and tests only when they matter to the current problem or existing behavior. Separate confirmed facts and decisions from assumptions, suggestions, and open questions.
+2. Before choosing a path, find the applicable `AGENTS.md` files and documentation index. Search existing PRDs and follow the repository's placement, filename, identifier, and language conventions. By default, use `docs/prds/<modulo>/prd-<modulo>-<assunto>.md` or `docs/prds/shared/prd-shared-<assunto>.md`. The filename without `.md` is the stable ID; keep it when only the title changes. When the repository documents a different convention, follow it. For an update, preserve the ID, terminology, and still-valid decisions.
+3. Read [assets/product-requirement-document.md](assets/product-requirement-document.md) and adapt it to the repository and user instructions. Give each PRD one product responsibility. If separate actors, outcomes, or lifecycles require independent decisions, use linked PRDs instead of expanding one document. Use exactly the six numbered sections in the template, in order, with no additional section headings. Preserve the title, ID, dates, and still-valid content when updating. Integrate useful material from old sections into the six sections before removing those headings; remove navigation-only references and duplicate content. Replace every placeholder. Follow an explicitly different structure only when the user requests it or the owning repository requires it.
+4. Write only confirmed product behavior, scope, rules, and observable success criteria as decisions. Keep unresolved material clearly labeled as pending within the relevant one of the six sections; never present it as a confirmed rule. Ask for input when it changes the decision materially. Keep architecture, APIs, database design, and implementation tasks in their own artifacts. A PRD must never mention, cite, or link to an ADR; place traceability from the ADR to the PRD or in an external planning document.
+5. Check relationships with other PRDs and source documents. Record blocking prerequisites within **6. Regras e restrições** and keep non-blocking relationships in the module index or links within the six sections only when they clarify a decision. A PRD is active or fully superseded. Archive a PRD only when the document explicitly says it is superseded. If only part changes, update the active PRD or create one or more successor PRDs covering every still-valid product decision before archiving the old PRD. Link all successors to the archived PRD and list it in `archived/README.md`. Never use a partially superseded state. Update the owning directory's `README.md` summary and directly affected links.
+6. Read **3. Solução proposta** alone, then the whole PRD as a junior engineer would. Explain essential domain terms once; cut repeated rules, implementation detail, and historical narration. A reader should know the problem, decision, and observable result on the first pass. Check consistency among problem, audience, solution, exclusions, success criteria, rules, dates, and related PRDs. Confirm the PRD has exactly the six headings in the template and no seventh section. Report the saved path and material unresolved decisions.
+
+Do not infer authorization to implement the PRD or change external issue trackers from a request to write it.

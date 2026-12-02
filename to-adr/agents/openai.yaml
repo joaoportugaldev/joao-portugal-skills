@@ -1,0 +1,4 @@
+interface:
+  display_name: "Criar ou Atualizar ADR"
+  short_description: "Cria e atualiza registros de decisão arquitetural"
+  default_prompt: "Use $to-adr para criar ou atualizar um ADR em Markdown."

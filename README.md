@@ -44,6 +44,12 @@ Principais skills disponíveis neste repositório:
 - `aggregate-review`: revisão de um agregado contra os padrões, com script de checagens e roteiro de julgamento (somente leitura)
 - `aggregate-refactor`: refatoração de um agregado existente até o padrão, em fatias validadas pela `aggregate-review`
 
+Skills de documentação:
+
+- `to-adr`: cria ou atualiza um registro de decisão arquitetural (ADR)
+- `to-prd`: cria ou atualiza um documento de requisitos de produto (PRD)
+- `organize-docs`: cria ou ajusta a estrutura de documentação do projeto (`AGENTS.md`, contextos, `docs/`)
+
 Também existem skills utilitárias para fluxo OpenSpec:
 
 - `openspec-propose`

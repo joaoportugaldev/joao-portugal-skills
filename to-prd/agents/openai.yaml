@@ -1,0 +1,4 @@
+interface:
+  display_name: "Criar ou Atualizar PRD"
+  short_description: "Cria e atualiza documentos de requisitos de produto"
+  default_prompt: "Use $to-prd para criar ou atualizar um PRD em Markdown."

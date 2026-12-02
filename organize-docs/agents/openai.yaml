@@ -1,0 +1,4 @@
+interface:
+  display_name: "Organizar a documentação do projeto"
+  short_description: "Cria ou ajusta a estrutura de docs do projeto"
+  default_prompt: "Use $organize-docs para criar ou ajustar a estrutura de documentação deste projeto."
