@@ -155,6 +155,7 @@ Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` 
 - **Pasta vazia que ninguém vê.** Ao mover o último arquivo de `adapters/`, `usecases/` ou de uma pasta antiga de testes, a pasta continua no disco. O git não a rastreia, então ela não aparece no diff nem na revisão. A regra AR-27 a encontra; apague-a na mesma fatia.
 - **Legado que sobrevive no backend.** Tirar o pacote legado do `package.json` do pacote de domínio não o tira dos adaptadores: controller, provider, mapper e o modelo de uma integração continuam importando dele, e o build do backend passa porque o backend ainda o declara. A regra AR-26 cobre o domínio e os adaptadores.
 - **Código do backend sem agregado.** Uma integração externa ou um processamento de eventos que só existe no backend não aparece em uma lista de agregados e fica para trás. Na refatoração de um agregado, procure o que ele importa do backend fora da própria pasta; na do módulo, use a lista de áreas sem agregado do script.
+- **Isolar demais.** "O módulo só depende do pacote compartilhado" fala de código de negócio. Tirar o pacote de configuração do TypeScript ou do ESLint e copiar as opções para o módulo faz ele divergir dos outros na próxima mudança da base. Eles ficam em `devDependencies` e no `extends`.
 - **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
 
 ## 7. Módulo inteiro
@@ -202,7 +203,7 @@ Monte uma tabela em que toda linha do inventário tem uma etapa:
 
 ### Fechamento
 
-1. Remova do `package.json` do pacote o pacote legado e os outros módulos de negócio, e atualize o lockfile.
+1. Remova do `package.json` do pacote o pacote legado e os outros módulos de negócio, e atualize o lockfile. O script (AR-29) aponta exatamente o que sai. Não remova mais nada: `@repo/typescript-config`, `@repo/eslint-config` e os demais pacotes de configuração do monorepo são ferramenta, não dependência de negócio.
 2. Procure o que nenhuma etapa de agregado olha: o núcleo do módulo, os barrels (`index.ts`), a entrada de testes, aliases de caminho, exports que ninguém importa.
 3. Rode o script sem `--aggregate`. O aceite é zero achados no módulo inteiro, todos os agregados em zero e nenhuma área sem etapa dona.
 4. Um achado que apareceu em um agregado já entregue (uma etapa posterior mexeu nele) é corrigido aqui.

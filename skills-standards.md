@@ -308,10 +308,14 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
 
 ## 4.10 Module boundaries and leftovers
 
-- A domain package depends on the shared package and on nothing else of the project. Its `package.json`
+- The only code of the project a domain package depends on is the shared package. Its `package.json`
   declares no other business module and no legacy package, and no file in `src/` or `test/` imports one.
   What a module needs from another module arrives through a port declared in the module; the backend
   composes the adapter.
+- Tooling packages of the monorepo are not code dependencies and stay: the shared TypeScript, ESLint,
+  Jest or Tailwind configuration (`@repo/typescript-config`, `@repo/eslint-config`) in `devDependencies`,
+  and the `extends` that points to them. Isolating a module never means copying a shared configuration
+  into the module.
 - The legacy package is not imported by a refactored aggregate, neither in the domain nor in its backend
   adapters (controllers, repositories, queries, providers, mappers, workers, queues). When the shared
   package has no equivalent, declare a local contract or value object on top of the shared base and record

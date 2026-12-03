@@ -34,7 +34,7 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-26 | 4.10 | Import de um pacote com `legacy` no nome, ou informado em `--legacy`, no domínio, nos testes ou nos adaptadores |
 | AR-27 | 4.10 | Pasta sem nenhum arquivo no domínio, nos testes ou nos adaptadores |
 | AR-28 | 4.10 | Arquivo de `src/` ou `test/` do pacote que importa outro módulo de negócio |
-| AR-29 | 4.10 | `package.json` do pacote que declara outro módulo de negócio ou o pacote legado (só na revisão do módulo inteiro) |
+| AR-29 | 4.10 | `package.json` do pacote que declara outro módulo de negócio ou o pacote legado (só na revisão do módulo inteiro). Pacotes de configuração do monorepo (`@repo/typescript-config`) não são achado |
 
 O script não entende TypeScript; ele lê texto. Antes de relatar um achado, abra o arquivo e confirme.
 
