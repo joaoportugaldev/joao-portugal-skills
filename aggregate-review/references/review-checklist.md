@@ -24,7 +24,7 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-16 | 4.9 | Arquivo de teste sem arquivo de mesmo caminho e nome em `src/` |
 | AR-17 | 4.9 | Dublê em `test/<agregado>/mock/` |
 | AR-18 | 4.9 | `findById`, `create`, `update` ou `delete` como `jest.fn` em objeto literal |
-| AR-19 | 4.6 | Arquivo de adaptador sem sufixo de tipo; classe em `*.repository.<tecnologia>.ts` sem `Repository` no nome, ou em `*.query.<tecnologia>.ts` sem `Query` |
+| AR-19 | 4.6 | Arquivo de adaptador sem sufixo de tipo (a factory de provider, `<capacidade>-provider.factory.ts`, é aceita); classe em `*.repository.<tecnologia>.ts` sem `Repository` no nome, ou em `*.query.<tecnologia>.ts` sem `Query` |
 | AR-20 | 4.7 | `toDomain` no adaptador; adaptador chamando `new`, `create` ou `tryCreate` de entidade ou objeto de valor do agregado; adaptador chamando `tryCreate` de qualquer classe, inclusive de outro agregado |
 | AR-21 | 4.6 | `catch {` sem variável em adaptador: a causa do erro é descartada |
 | AR-22 | 4.7 | `LOCK TABLE` em adaptador |

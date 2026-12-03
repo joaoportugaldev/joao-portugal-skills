@@ -45,7 +45,7 @@ const RULES = {
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
-const BACKEND_SUFFIX = /\.(controller|util|mapper|types|provider|worker|schema|middleware|queue)\.ts$|\.(repository|query)\.[a-z0-9-]+\.ts$|(^|\/)index\.ts$/
+const BACKEND_SUFFIX = /\.(controller|util|mapper|types|provider|factory|worker|schema|middleware|queue)\.ts$|\.(repository|query)\.[a-z0-9-]+\.ts$|(^|\/)index\.ts$/
 const READ_METHOD = /^(find|get|list|search|count|exists|has|buscar|listar|obter|consultar|contar|existe|possui|pesquisar)/i
 const DECLARATION = /^export\s+(?:default\s+)?(?:abstract\s+)?(interface|type|class|enum|const|function|async function)\s+(\w+)/
 
@@ -282,7 +282,7 @@ function checkBackend(backendDir, modelClasses, rel, match) {
     if (match && !relative.includes(match)) continue
     checked++
     const { lines } = read(file)
-    if (!BACKEND_SUFFIX.test(relative)) add('AR-19', rel(file), 1, 'Arquivo sem sufixo de tipo (ex.: .util.ts, .mapper.ts, .repository.<tecnologia>.ts).')
+    if (!BACKEND_SUFFIX.test(relative)) add('AR-19', rel(file), 1, 'Arquivo sem sufixo de tipo (ex.: .util.ts, .mapper.ts, .factory.ts, .repository.<tecnologia>.ts).')
     each(lines, /^export default\b/, (_m, line) => add('AR-13', rel(file), line, 'Use export nomeado.'))
     each(lines, /\bcatch\s*\{/, (_m, line) => add('AR-21', rel(file), line, 'catch sem variável. Nomeie o erro, registre a causa e só então devolva o código.'))
     each(lines, /\bLOCK\s+TABLE\b/i, (_m, line) => add('AR-22', rel(file), line, 'LOCK TABLE no adaptador. Concorrência é protegida por restrição do banco; a regra fica só no caso de uso.'))
