@@ -1,4 +1,4 @@
 interface:
   display_name: "Refatoração de agregado"
-  short_description: "Leve um agregado existente ao padrão arquitetural, em fatias"
-  default_prompt: "Use $aggregate-refactor para refatorar um agregado existente até ele passar na revisão de agregado."
+  short_description: "Leve um agregado ou um módulo inteiro ao padrão arquitetural, em fatias"
+  default_prompt: "Use $aggregate-refactor para refatorar um agregado existente, ou o módulo inteiro, até passar na revisão de agregado."

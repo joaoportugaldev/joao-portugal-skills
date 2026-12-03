@@ -6,7 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-const usage = 'node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module <pacote> --aggregate <agregado> [--backend <pasta dos adaptadores>] [--backend-match <trecho do caminho>] [--json]'
+const usage = [
+  'Um agregado:    node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module <pacote> --aggregate <agregado> [--backend <pasta dos adaptadores>] [--backend-match <trecho do caminho>] [--legacy <pacote,...>] [--json]',
+  'Módulo inteiro: node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module <pacote> [--backend <pasta do módulo no backend>] [--legacy <pacote,...>] [--json]',
+].join('\n')
 
 // Cada regra aponta para a seção de skills-standards.md que a define.
 const RULES = {
@@ -35,6 +38,10 @@ const RULES = {
   'AR-23': { section: '4.9', title: 'Arquivo de dublê com nome in-memory-* ou *.builder.ts' },
   'AR-24': { section: '1', title: 'Arquivo do domínio com sufixo de tipo, direto na pasta' },
   'AR-25': { section: '4.9', title: 'Repositório em memória não cria o dublê da consulta' },
+  'AR-26': { section: '4.10', title: 'Import do pacote legado' },
+  'AR-27': { section: '4.10', title: 'Pasta vazia' },
+  'AR-28': { section: '4.10', title: 'Domínio importa outro módulo' },
+  'AR-29': { section: '4.10', title: 'Manifesto do pacote depende de outro módulo ou do legado' },
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
@@ -299,6 +306,97 @@ function checkBackend(backendDir, modelClasses, rel, match) {
   return checked
 }
 
+const IMPORT = /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/
+const isPackage = (specifier, name) => specifier === name || specifier.startsWith(`${name}/`)
+
+// AR-26 e AR-28: de onde o código importa. `otherModules` só é informado para o domínio e seus testes.
+function checkImports(files, rel, { legacy, otherModules = [] }) {
+  for (const file of files) {
+    each(read(file).lines, IMPORT, (match, line) => {
+      const specifier = match[1]
+      if (/legacy/i.test(specifier) || legacy.some(name => isPackage(specifier, name))) {
+        add('AR-26', rel(file), line, `Import de "${specifier}". Use o pacote compartilhado; se ele não tem equivalente, declare o contrato ou objeto de valor local e registre a lacuna.`)
+      }
+      const other = otherModules.find(name => isPackage(specifier, name))
+      if (other) add('AR-28', rel(file), line, `O domínio importa "${specifier}". Um módulo só depende do pacote compartilhado; o que vem de outro módulo chega por uma porta, e o backend compõe.`)
+    })
+  }
+}
+
+// AR-27: pasta sem nenhum arquivo. O git não a rastreia, então ela não aparece em diff nem em revisão.
+function checkEmptyFolders(dir, rel) {
+  if (!fs.existsSync(dir)) return
+  const skip = name => name === 'node_modules' || name === 'dist'
+  const hasFiles = current => fs.readdirSync(current, { withFileTypes: true }).some(entry =>
+    entry.isDirectory() ? !skip(entry.name) && hasFiles(path.join(current, entry.name)) : entry.name !== '.DS_Store')
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || skip(entry.name)) continue
+    const full = path.join(dir, entry.name)
+    if (hasFiles(full)) checkEmptyFolders(full, rel)
+    else add('AR-27', rel(full), 1, 'Pasta sem arquivos. Apague a pasta que a refatoração esvaziou.')
+  }
+}
+
+const subfolders = dir => fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
+const isAggregate = dir => subfolders(dir).some(name => name === 'model' || name === 'use-case')
+
+// Módulo inteiro: um agregado é uma pasta com model/ ou use-case/. Uma pasta que só agrupa agregados
+// (comissao/vendedor) é percorrida; o resto (núcleo do módulo, entrada de testes) é listado à parte.
+function listAggregates(srcRoot) {
+  const aggregates = []
+  const others = []
+  const visit = (dir, prefix) => {
+    for (const name of subfolders(dir)) {
+      const full = path.join(dir, name)
+      const relative = prefix ? `${prefix}/${name}` : name
+      if (isAggregate(full)) aggregates.push(relative)
+      else if (subfolders(full).some(child => isAggregate(path.join(full, child)))) visit(full, relative)
+      else others.push(relative)
+    }
+  }
+  visit(srcRoot, '')
+  return { aggregates, others }
+}
+
+// Pastas do backend que não são de nenhum agregado: integrações externas, eventos, filas, workers.
+function listBackendAreas(backendDir, aggregates) {
+  const areas = []
+  const visit = (dir, prefix) => {
+    for (const name of subfolders(dir)) {
+      const relative = prefix ? `${prefix}/${name}` : name
+      if (aggregates.includes(relative)) continue
+      if (aggregates.some(aggregate => aggregate.startsWith(`${relative}/`))) visit(path.join(dir, name), relative)
+      else areas.push(relative)
+    }
+  }
+  visit(backendDir, '')
+  return areas
+}
+
+function workspaceNames(dir) {
+  if (!fs.existsSync(dir)) return []
+  return subfolders(dir).flatMap(name => {
+    const manifest = path.join(dir, name, 'package.json')
+    return fs.existsSync(manifest) ? [JSON.parse(fs.readFileSync(manifest, 'utf8')).name] : []
+  }).filter(Boolean)
+}
+
+// AR-29: o manifesto do pacote não declara outro módulo de negócio nem o pacote legado.
+function checkManifest(moduleDir, rel, { legacy, otherModules }) {
+  const file = path.join(moduleDir, 'package.json')
+  if (!fs.existsSync(file)) return
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const lines = fs.readFileSync(file, 'utf8').split('\n')
+  for (const group of ['dependencies', 'devDependencies', 'peerDependencies']) {
+    for (const name of Object.keys(manifest[group] ?? {})) {
+      const isLegacy = /legacy/i.test(name) || legacy.includes(name)
+      if (!isLegacy && !otherModules.includes(name)) continue
+      const line = lines.findIndex(text => text.includes(`"${name}"`)) + 1 || 1
+      add('AR-29', rel(file), line, `${group} declara "${name}" (${isLegacy ? 'pacote legado' : 'outro módulo'}). A única dependência interna de um módulo é o pacote compartilhado.`)
+    }
+  }
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -306,32 +404,108 @@ async function main() {
       aggregate: { type: 'string' },
       backend: { type: 'string' },
       'backend-match': { type: 'string' },
+      legacy: { type: 'string' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
   if (values.help) return console.log(usage)
-  if (!values.module || !values.aggregate) throw new Error(`Informe --module e --aggregate.\n${usage}`)
+  if (!values.module) throw new Error(`Informe --module.\n${usage}`)
+  if (values['backend-match'] && !values.aggregate) throw new Error('--backend-match só vale com --aggregate.')
 
   const { config } = await import('../../config-utils/workspace.mjs')
-  const modulesDir = config().modulesDir ?? 'modules'
+  const settings = config()
+  const modulesDir = settings.modulesDir ?? 'modules'
   const root = process.cwd()
   const rel = file => path.relative(root, file)
-  const srcDir = path.resolve(modulesDir, values.module, 'src', values.aggregate)
-  const testDir = path.resolve(modulesDir, values.module, 'test', values.aggregate)
+  const moduleDir = path.resolve(modulesDir, values.module)
+  const srcRoot = path.join(moduleDir, 'src')
+  const testRoot = path.join(moduleDir, 'test')
+  if (!fs.existsSync(srcRoot)) throw new Error(`Módulo não encontrado em ${rel(srcRoot)}.`)
 
-  const { modelClasses } = checkDomain(srcDir, rel)
-  checkTests(testDir, srcDir, rel)
-  if (values.backend) {
-    const backendDir = path.resolve(values.backend)
-    if (!fs.existsSync(backendDir)) throw new Error(`Pasta de adaptadores não encontrada: ${values.backend}`)
-    const checked = checkBackend(backendDir, modelClasses, rel, values['backend-match'])
-    if (checked === 0) throw new Error(`Nenhum arquivo de adaptador verificado em ${values.backend}. Confira --backend e --backend-match.`)
+  const ownName = fs.existsSync(path.join(moduleDir, 'package.json'))
+    ? JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')).name
+    : undefined
+  const imports = {
+    legacy: (values.legacy ?? '').split(',').map(name => name.trim()).filter(Boolean),
+    otherModules: workspaceNames(path.resolve(modulesDir)).filter(name => name !== ownName),
+  }
+  const adapterImports = { legacy: imports.legacy }
+
+  let summary
+  if (values.aggregate) {
+    const srcDir = path.join(srcRoot, values.aggregate)
+    const testDir = path.join(testRoot, values.aggregate)
+    const { modelClasses } = checkDomain(srcDir, rel)
+    checkTests(testDir, srcDir, rel)
+    checkImports([...walk(srcDir), ...walk(testDir)], rel, imports)
+    checkEmptyFolders(srcDir, rel)
+    checkEmptyFolders(testDir, rel)
+    if (values.backend) {
+      const backendDir = path.resolve(values.backend)
+      if (!fs.existsSync(backendDir)) throw new Error(`Pasta de adaptadores não encontrada: ${values.backend}`)
+      const match = values['backend-match']
+      const checked = checkBackend(backendDir, modelClasses, rel, match)
+      if (checked === 0) throw new Error(`Nenhum arquivo de adaptador verificado em ${values.backend}. Confira --backend e --backend-match.`)
+      checkImports(walk(backendDir).filter(file => !match || path.relative(backendDir, file).includes(match)), rel, adapterImports)
+      if (!match) checkEmptyFolders(backendDir, rel)
+    }
+  } else {
+    // Módulo inteiro: todos os agregados, o que sobra fora deles e o manifesto do pacote.
+    const { aggregates, others } = listAggregates(srcRoot)
+    if (aggregates.length === 0) throw new Error(`Nenhum agregado (pasta com model/ ou use-case/) em ${rel(srcRoot)}.`)
+    const modelClasses = new Set()
+    for (const aggregate of aggregates) {
+      const srcDir = path.join(srcRoot, aggregate)
+      checkDomain(srcDir, rel).modelClasses.forEach(name => modelClasses.add(name))
+      checkTests(path.join(testRoot, aggregate), srcDir, rel)
+    }
+    checkImports([...walk(srcRoot), ...walk(testRoot)], rel, imports)
+    checkEmptyFolders(srcRoot, rel)
+    checkEmptyFolders(testRoot, rel)
+    checkManifest(moduleDir, rel, imports)
+
+    const backend = values.backend ?? (settings.backendAppPath ? path.join(settings.backendAppPath, 'src', 'modules', values.module) : undefined)
+    let backendAreas
+    if (backend && fs.existsSync(path.resolve(backend))) {
+      const backendDir = path.resolve(backend)
+      checkBackend(backendDir, [...modelClasses], rel)
+      checkImports(walk(backendDir), rel, adapterImports)
+      checkEmptyFolders(backendDir, rel)
+      backendAreas = listBackendAreas(backendDir, aggregates)
+    } else if (values.backend) {
+      throw new Error(`Pasta do módulo no backend não encontrada: ${values.backend}`)
+    }
+
+    // Cada achado é contado no agregado dono do caminho; o que não é de nenhum fica na área onde está.
+    const owner = file => {
+      const normalized = file.split(path.sep).join('/')
+      const bases = [rel(srcRoot), rel(testRoot), backend ? rel(path.resolve(backend)) : null].filter(Boolean).map(base => base.split(path.sep).join('/'))
+      const base = bases.find(candidate => normalized.startsWith(`${candidate}/`))
+      if (!base) return 'módulo'
+      const inside = normalized.slice(base.length + 1)
+      const aggregate = aggregates.filter(name => inside === name || inside.startsWith(`${name}/`)).sort((a, b) => b.length - a.length)[0]
+      return aggregate ?? `${base}/${inside.split('/')[0]}`
+    }
+    const count = {}
+    for (const finding of findings) count[owner(finding.file)] = (count[owner(finding.file)] ?? 0) + 1
+    summary = {
+      backend: backend ? rel(path.resolve(backend)) : null,
+      aggregates: aggregates.map(name => ({ name, total: count[name] ?? 0 })),
+      outsideAggregates: Object.entries(count).filter(([name]) => !aggregates.includes(name)).map(([name, total]) => ({ name, total })),
+      domainAreasWithoutAggregate: others,
+      backendAreasWithoutAggregate: backendAreas ?? [],
+    }
   }
 
   findings.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line)
+  const label = values.aggregate ?? `módulo ${values.module}`
   if (values.json) {
-    console.log(JSON.stringify({ aggregate: values.aggregate, total: findings.length, findings: findings.map(f => ({ ...f, ...RULES[f.rule] })) }, null, 2))
+    console.log(JSON.stringify({
+      ...(values.aggregate ? { aggregate: values.aggregate } : { module: values.module, ...summary }),
+      total: findings.length,
+      findings: findings.map(f => ({ ...f, ...RULES[f.rule] })),
+    }, null, 2))
   } else {
     let current
     for (const finding of findings) {
@@ -342,8 +516,20 @@ async function main() {
       }
       console.log(`  ${finding.file}:${finding.line}  ${finding.message}`)
     }
-    const scope = values.backend ? 'domínio, testes e adaptadores' : 'domínio e testes (adaptadores não verificados: informe --backend)'
-    console.log(`\n[aggregate-review] ${values.aggregate}: ${findings.length} achado(s) em ${scope}.`)
+    if (summary) {
+      console.log('\nAgregados')
+      for (const { name, total } of summary.aggregates) console.log(`  ${name}: ${total}`)
+      if (summary.outsideAggregates.length) {
+        console.log('\nAchados fora de agregado')
+        for (const { name, total } of summary.outsideAggregates) console.log(`  ${name}: ${total}`)
+      }
+      const list = (title, items) => items.length && console.log(`\n${title}\n${items.map(item => `  ${item}`).join('\n')}`)
+      list('Áreas do domínio sem agregado (núcleo do módulo, entrada de testes): confira os imports e as pastas à mão', summary.domainAreasWithoutAggregate)
+      list('Áreas do backend sem agregado (integrações, eventos, filas, workers): cada uma precisa de uma etapa dona', summary.backendAreasWithoutAggregate)
+      if (!summary.backend) console.log('\nAdaptadores não verificados: informe --backend ou configure backendAppPath.')
+    }
+    const scope = values.aggregate && !values.backend ? 'domínio e testes (adaptadores não verificados: informe --backend)' : 'domínio, testes e adaptadores'
+    console.log(`\n[aggregate-review] ${label}: ${findings.length} achado(s) em ${summary && !summary.backend ? 'domínio e testes' : scope}.`)
   }
   if (findings.length > 0) process.exitCode = 1
 }

@@ -39,6 +39,8 @@ Preencha uma tabela por tipo de peça. O objetivo é saber o tamanho do trabalho
 | Adaptadores do backend | Repositórios, consultas, mappers, providers; onde montam entidade |
 | Rotas HTTP | Método, caminho, formato da resposta de sucesso e de erro |
 | Consumidores | Arquivos de frontend, SDK, workers e outros agregados que importam do agregado |
+| Backend sem agregado | Integrações externas, eventos, webhooks e filas que só servem a este agregado e moram fora da pasta dele |
+| Pacote legado | Cada import do pacote legado no domínio e nos adaptadores, e o que o pacote compartilhado oferece no lugar |
 | Testes | Arquivos, o que simulam e como (repositório em memória ou objeto literal) |
 
 Marque como **público** tudo o que é importado fora do pacote ou exposto por HTTP. Um contrato público pode mudar quando o padrão manda (seção 5); o inventário serve para saber quais consumidores ajustar junto.
@@ -54,10 +56,10 @@ A ordem vai de dentro para fora: primeiro o que não tem dependentes, por últim
 | 3 | Serviços | Regras compartilhadas viram classes `XxxService`. Somem `*.util.ts`, conversores e funções soltas. | `module-domain-service` | AR-01 e AR-07 zerados |
 | 4 | Casos de uso | Cada operação vira `XxxUseCase implements UseCase<XxxIn, XxxOut>`, sem `try`/`catch`, lendo pelo repositório ou por consulta e gravando `Entidade.toDTO`. Comece pelos de leitura. | `module-use-case` | AR-03, AR-05, AR-06, AR-10, AR-12 e AR-15 zerados; AR-13 zerado no domínio |
 | 5 | Dublês e testes | Repositório em memória e builders em `src/<agregado>/mock/`. Testes espelham `src/` e trocam objetos literais pelo repositório em memória. | `module-use-case`, `module-entity` | AR-16, AR-17 e AR-18 zerados |
-| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result`, registram a causa de cada exceção e não montam entidade nem decidem regra. Classe com o nome da porta mais a tecnologia. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 a AR-22 zerados; AR-23 zerado nos dublês; AR-13 zerado nos adaptadores |
+| 6 | Adaptadores do backend | Mapper só com `toTable(dto)` e `toDTO(row)`. Repositório e consultas devolvem `Result`, registram a causa de cada exceção e não montam entidade nem decidem regra. Classe com o nome da porta mais a tecnologia. Inclui a integração externa, os eventos e as filas que só servem ao agregado, e a saída do pacote legado desses arquivos. | `module-repository`, `module-query-cqrs`, `backend-provider` | AR-19 a AR-22 e AR-26 zerados; AR-23 zerado nos dublês; AR-13 zerado nos adaptadores |
 | 7 | Composição e controller | Casos de uso construídos na raiz de composição e injetados direto. Sai a Facade. Controller só converte requisição e resposta. | `backend-controller` | Nenhuma Facade ou classe intermediária; rotas respondem como antes |
-| 8 | Consumidores | Frontend, SDK, workers e outros agregados acompanham os contratos que mudaram. | as do consumidor | Build e testes dos consumidores passam |
-| 9 | Aceite final | Revisão completa com `aggregate-review` e repetição da linha de base. | `aggregate-review` | Zero achados, roteiro de julgamento sem divergência aberta, linha de base igual ou melhor |
+| 8 | Consumidores | Frontend, SDK, workers e outros agregados acompanham os contratos que mudaram. | as do consumidor | Build e testes dos consumidores passam; o script não acusa achado novo nos agregados tocados |
+| 9 | Aceite final | Revisão completa com `aggregate-review` e repetição da linha de base. Apaga as pastas que ficaram vazias. | `aggregate-review` | Zero achados (inclusive AR-26 e AR-27), roteiro de julgamento sem divergência aberta, linha de base igual ou melhor |
 
 Durante as fatias 1 a 6, a Facade e os exports antigos podem continuar existindo como ponte para os consumidores. Eles só saem na fatia 7 ou 8, quando o último consumidor migrar. Registre cada ponte temporária e a fatia em que ela sai.
 
@@ -101,6 +103,9 @@ Estas situações aparecem em quase toda refatoração. A resposta já existe: a
 | O adaptador antigo deixava a exceção do banco subir, e agora devolve `Result` | O `catch` registra o erro original e devolve o código | 4.6 |
 | A porta do repositório tem `findById`, mas nenhum caso de uso o chama | Manter `findById` na porta, no adaptador e no dublê em memória, com teste. Ele faz parte do contrato padrão | 4.7 |
 | A entidade tem `create`, que lança exceção, e a regra proíbe exceção no domínio | Manter `create` e `tryCreate` na entidade. Trocar para `tryCreate` só as chamadas dentro de casos de uso, serviços e métodos de entidade do agregado. Não remover `create` nem migrar quem o chama em outros agregados | 4.4 |
+| Um arquivo do domínio ou um adaptador importa do pacote legado (classe base, objeto de valor, erro de validação) | Trocar pelo equivalente do pacote compartilhado. Se não existe equivalente, declarar um objeto de valor ou contrato local sobre a base compartilhada, preservando a validação atual, e registrar a lacuna | 4.10 |
+| O domínio importa outro módulo de negócio | Declarar uma porta no próprio módulo com só o que ele usa; o backend compõe o adaptador | 4.10 |
+| Uma integração externa, um processamento de eventos ou uma fila do backend não segue as regras de adaptador | Aplicar as mesmas regras: sufixo de tipo no arquivo, export nomeado, `Result`, causa registrada, sem pacote legado | 4.10 |
 | Um adaptador monta a entidade (do agregado ou de outro) para normalizar dados ou calcular um campo | A consulta devolve o DTO lido. O caso de uso, ou um serviço de domínio quando vários casos de uso repetem o passo, reconstrói a entidade com `tryCreate` | 4.7 |
 
 Se uma dessas mudanças altera o que o frontend ou o SDK recebem, isso faz parte da refatoração: está previsto na fatia de consumidores.
@@ -146,9 +151,66 @@ Mantenha uma tabela com todas as decisões, perguntadas ou não, no `design.md` 
 - **Registro com código de um só chamador.** Ao registrar a causa de um erro em um adaptador usado por vários casos de uso, a mensagem do registro nomeia o adaptador, não o código de falha de um dos chamadores.
 - **`null` e `undefined` no mesmo campo.** O mapper devolve um campo vazio no mesmo formato que `Entidade.toDTO` (se a entidade normaliza para `null`, o mapper devolve `null`). Assim o DTO lido do banco e o DTO produzido pela entidade são iguais.
 - **Evidência versionada.** Saída bruta de comando (lista de testes, erros de tipo) usada para comparar antes e depois fica fora do repositório. No documento da fatia entra só o resumo: quantos testes, quais falhas.
+- **Porta renomeada, dependência com o nome antigo.** Ao renomear uma porta (`ProvedorAssinatura` para `ClienteCobrancaProvider`), o tipo muda em todos os casos de uso que a recebem, mas o nome do parâmetro fica. O compilador aceita; a regra AR-15 não. Renomeie o parâmetro junto, inclusive em outros agregados, e rode o script neles.
+- **Pasta vazia que ninguém vê.** Ao mover o último arquivo de `adapters/`, `usecases/` ou de uma pasta antiga de testes, a pasta continua no disco. O git não a rastreia, então ela não aparece no diff nem na revisão. A regra AR-27 a encontra; apague-a na mesma fatia.
+- **Legado que sobrevive no backend.** Tirar o pacote legado do `package.json` do pacote de domínio não o tira dos adaptadores: controller, provider, mapper e o modelo de uma integração continuam importando dele, e o build do backend passa porque o backend ainda o declara. A regra AR-26 cobre o domínio e os adaptadores.
+- **Código do backend sem agregado.** Uma integração externa ou um processamento de eventos que só existe no backend não aparece em uma lista de agregados e fica para trás. Na refatoração de um agregado, procure o que ele importa do backend fora da própria pasta; na do módulo, use a lista de áreas sem agregado do script.
 - **Renomeação em massa.** Ao renomear um tipo cujo nome novo já pertence a outro tipo, faça em três passos com um nome intermediário, e confira os arquivos de documentação e de especificação junto com o código.
 
-## 7. Relatório final
+## 7. Módulo inteiro
+
+### Levantamento
+
+```bash
+node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module vendas --backend apps/backend/src/modules/vendas
+```
+
+O fim da saída é o inventário do módulo:
+
+```text
+Agregados
+  cliente: 0
+  pedido: 86
+  pagamento/cobranca: 41
+  pagamento/estorno: 12
+
+Achados fora de agregado
+  apps/backend/src/modules/vendas/gateway: 38
+
+Áreas do domínio sem agregado (núcleo do módulo, entrada de testes)
+  app
+  testing
+
+Áreas do backend sem agregado (integrações, eventos, filas, workers)
+  app
+  gateway
+  pagamento/workers
+```
+
+### Plano
+
+Monte uma tabela em que toda linha do inventário tem uma etapa:
+
+| Etapa | Cobre | Por quê nessa ordem |
+| --- | --- | --- |
+| 1 Pedido | `pedido` no domínio e no backend | Não depende de agregado pendente |
+| 2 Cobrança | `pagamento/cobranca`; `gateway`, que só serve à cobrança | Depende de Pedido |
+| 3 Estorno | `pagamento/estorno`; `pagamento/workers` | Depende de Cobrança |
+| 4 Fechamento | `app` no domínio e no backend, `package.json`, sobras | Por último |
+
+`cliente` já está em zero e não vira etapa. `gateway` foi absorvido pela etapa do agregado a que serve; se servisse a Cobrança e a Estorno, seria uma etapa própria depois das duas.
+
+### Fechamento
+
+1. Remova do `package.json` do pacote o pacote legado e os outros módulos de negócio, e atualize o lockfile.
+2. Procure o que nenhuma etapa de agregado olha: o núcleo do módulo, os barrels (`index.ts`), a entrada de testes, aliases de caminho, exports que ninguém importa.
+3. Rode o script sem `--aggregate`. O aceite é zero achados no módulo inteiro, todos os agregados em zero e nenhuma área sem etapa dona.
+4. Um achado que apareceu em um agregado já entregue (uma etapa posterior mexeu nele) é corrigido aqui.
+5. Repita a linha de base de todos os workspaces afetados.
+
+O relatório final do módulo traz a tabela do plano com a contagem de achados antes e depois de cada etapa e as lacunas do pacote compartilhado que viraram contrato local.
+
+## 8. Relatório final
 
 Entregue, nesta ordem:
 

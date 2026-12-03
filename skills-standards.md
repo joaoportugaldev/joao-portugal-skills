@@ -306,6 +306,23 @@ Everything that crosses a port (use case, query, repository, provider) is data: 
   A test states only the props that matter to its scenario and takes the rest from the builder. Do not
   repeat a full props literal in each test.
 
+## 4.10 Module boundaries and leftovers
+
+- A domain package depends on the shared package and on nothing else of the project. Its `package.json`
+  declares no other business module and no legacy package, and no file in `src/` or `test/` imports one.
+  What a module needs from another module arrives through a port declared in the module; the backend
+  composes the adapter.
+- The legacy package is not imported by a refactored aggregate, neither in the domain nor in its backend
+  adapters (controllers, repositories, queries, providers, mappers, workers, queues). When the shared
+  package has no equivalent, declare a local contract or value object on top of the shared base and record
+  the gap; do not keep the legacy import.
+- Backend code of a module that belongs to no aggregate (external integrations, event processing, queues,
+  workers) follows the same adapter rules: type suffix in the file name, named exports, `Result`, logged
+  causes, no legacy package. It is refactored with the aggregate it serves, or as a step of its own when it
+  serves several.
+- A refactoring leaves no empty folder behind. Git does not track empty folders, so they never show in a
+  diff or in a review: remove them when the last file leaves.
+
 ## 5. Skill Authoring Rules
 
 When editing any skill (`*/SKILL.md`):

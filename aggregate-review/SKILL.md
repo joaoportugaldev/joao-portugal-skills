@@ -12,7 +12,7 @@ Verifique se um agregado segue o padrão definido em [skills-standards.md](../sk
 
 ## Entradas
 
-- Pacote de domínio e nome do agregado (por exemplo, pacote `vendas`, agregado `pedido`).
+- Pacote de domínio e nome do agregado (por exemplo, pacote `vendas`, agregado `pedido`). Quando o pedido é o módulo inteiro, só o pacote.
 - Pasta dos adaptadores do backend desse agregado, quando existir. Sem ela, a revisão cobre só domínio e testes; diga isso no relatório.
 
 Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado na aplicação de backend antes de perguntar.
@@ -28,7 +28,15 @@ Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado 
 
    Quando a pasta do backend é dividida com outro agregado (os adaptadores de `item-pedido` dentro de `pedido/`, por exemplo), acrescente `--backend-match item-pedido`: só os arquivos cujo caminho contém esse trecho são verificados. Sem isso, os achados do outro agregado entram na conta. Confira no relatório se algum adaptador do agregado tem nome sem o trecho e ficou de fora.
 
-   Ele lista os achados por regra (`AR-01` a `AR-25`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída.
+   Ele lista os achados por regra (`AR-01` a `AR-29`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída. Quando o pacote legado do projeto não tem `legacy` no nome, informe-o com `--legacy <pacote>`.
+
+   Para revisar o módulo inteiro, omita `--aggregate`:
+
+   ```bash
+   node <SKILLS_DIR>/aggregate-review/scripts/check-aggregate.mjs --module vendas --backend apps/backend/src/modules/vendas
+   ```
+
+   Nesse modo o script descobre os agregados (pastas com `model/` ou `use-case/`), verifica todos, percorre a pasta inteira do módulo no backend e confere o `package.json` do pacote. No fim ele mostra a contagem por agregado, os achados fora de agregado e as áreas que não pertencem a nenhum agregado (núcleo do módulo no domínio; integrações, eventos, filas e workers no backend). Sem `--backend`, ele usa `<backendAppPath>/src/modules/<módulo>` da configuração das skills.
 3. Confira cada achado do script abrindo o arquivo. O script usa expressões regulares: descarte os falsos positivos e diga quais descartou e por quê.
 4. Faça as checagens de julgamento de [review-checklist.md](references/review-checklist.md). Elas cobrem o que o script não enxerga, como regra de negócio no lugar errado.
 5. Rode o build e os testes do pacote e, se houver, os testes de arquitetura do projeto. Uma revisão que só lê o código não prova que ele funciona.

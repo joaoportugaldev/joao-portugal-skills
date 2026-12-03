@@ -31,6 +31,10 @@ As regras estão em [skills-standards.md](../../skills-standards.md). Este arqui
 | AR-23 | 4.9 | Arquivo em `src/<agregado>/mock/` que não é `in-memory-*.ts` nem `*.builder.ts` |
 | AR-24 | 1 | Arquivo do domínio sem sufixo de tipo (`tabela-precos.ts`), ou dentro de subpasta (`model/tabelas/`) |
 | AR-25 | 4.9 | Repositório em memória que instancia outro dublê (`new XxxQueryEmMemoria(`) |
+| AR-26 | 4.10 | Import de um pacote com `legacy` no nome, ou informado em `--legacy`, no domínio, nos testes ou nos adaptadores |
+| AR-27 | 4.10 | Pasta sem nenhum arquivo no domínio, nos testes ou nos adaptadores |
+| AR-28 | 4.10 | Arquivo de `src/` ou `test/` do pacote que importa outro módulo de negócio |
+| AR-29 | 4.10 | `package.json` do pacote que declara outro módulo de negócio ou o pacote legado (só na revisão do módulo inteiro) |
 
 O script não entende TypeScript; ele lê texto. Antes de relatar um achado, abra o arquivo e confirme.
 
@@ -117,6 +121,16 @@ Exemplo de achado:
 
 - Cada caso de uso é construído na raiz de composição e injetado direto no controller, worker ou adaptador. Não existe Facade nem classe intermediária que só repassa chamadas.
 - O controller converte a requisição em `XxxIn`, chama `execute` e traduz o `Result` em resposta. Ele não aplica regra de negócio.
+
+### J-11 · Código do backend sem agregado (4.10)
+
+Só na revisão do módulo inteiro. O script lista as áreas do backend que não são de nenhum agregado (integrações externas, eventos, filas, workers) e as áreas do domínio fora de agregado (núcleo do módulo). Para cada uma:
+
+- diga a qual agregado ela serve, ou que serve a vários;
+- confira os achados do script nela (`AR-13`, `AR-19`, `AR-21`, `AR-26`): eles valem como os de um adaptador de agregado;
+- leia o que o script não entende: entidade ou regra de negócio declarada dentro do backend (um `model/` em uma pasta de adaptadores), exceção usada como fluxo, classe base do pacote legado.
+
+Uma área que nenhuma refatoração assumiu é divergência, mesmo com todos os agregados em zero.
 
 ## Exemplo de relatório
 
