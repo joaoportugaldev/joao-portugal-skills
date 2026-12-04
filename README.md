@@ -42,7 +42,8 @@ Principais skills disponíveis neste repositório:
 - `module-query-cqrs`: consultas de leitura no padrão CQRS
 - `backend-controller`: camada HTTP/NestJS
 - `aggregate-review`: revisão de um agregado, ou do módulo inteiro, contra os padrões, com script de checagens e roteiro de julgamento (somente leitura)
-- `aggregate-refactor`: refatoração de um agregado existente, ou do módulo inteiro agregado por agregado, até o padrão, em fatias validadas pela `aggregate-review`
+- `aggregate-refactor`: refatoração de um agregado existente até o padrão, em fatias validadas pela `aggregate-review`
+- `module-refactor`: refatoração de um módulo inteiro, no domínio e no backend, um agregado por vez com a `aggregate-refactor`
 
 Skills de documentação:
 
@@ -171,6 +172,7 @@ Parâmetros principais disponíveis hoje:
 - `sharedSubmoduleUrl`: URL Git do submódulo shared (default: `https://github.com/joaoportugaldev/shared.git`)
 - `frontendAppPath`: caminho relativo completo da app frontend (ex.: `apps/frontend`, `applications/front`)
 - `backendAppPath`: caminho relativo completo da app backend (ex.: `apps/backend`, `services/api`)
+- `backendAggregateFolders`: por módulo, a pasta do agregado no backend quando ela usa um nome canônico diferente do nome no domínio (ex.: `{ "vendas": { "pedido": "encomenda" } }`)
 - `frontendPort`: porta padrão da app frontend
 - `backendPort`: porta padrão da app backend
 - `frontendApiUrlEnvVar`: nome da env var de URL de API no frontend

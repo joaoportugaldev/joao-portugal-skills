@@ -13,7 +13,7 @@ Implemente o controller como adaptador de entrada HTTP no módulo proprietário.
 ## Guidelines
 
 - Leia [controller-pattern.md](references/controller-pattern.md) antes de alterar um controller.
-- Use um controller por recurso ou capacidade coesa. Reúna as operações desse recurso na mesma classe e liste os caminhos no construtor. Use o diretório de controllers já adotado pelo módulo, como `<módulo>/controllers/`.
+- Use um controller por recurso ou capacidade coesa. Reúna as operações desse recurso na mesma classe e liste os caminhos no construtor. Coloque-o em `controllers/`, na pasta do agregado.
 - Injete os casos de uso diretamente; não crie nem use Facade para agrupá-los. Facades existentes são legado e saem quando o agregado é refatorado.
 - Quando o `XxxOut` de um caso de uso é uma união discriminada por `status`, responda com status de sucesso e o desfecho no corpo. Não transforme um desfecho de sucesso em resposta de erro; o cliente lê `status` para decidir o próximo passo.
 - Injete Express, as operações já compostas e o middleware de autenticação quando necessário. Centralize caminhos no construtor e registre cada rota em um método privado.

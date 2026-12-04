@@ -2,10 +2,10 @@
 
 ## Paths de referência
 
-- `<backend>/src/modules/<módulo>/controllers/recurso.controller.ts`
-- `<backend>/src/modules/<módulo>/controllers/index.ts`
+- `<backend>/src/modules/<módulo>/<agregado>/controllers/recurso.controller.ts`
+- `<backend>/src/modules/<módulo>/<agregado>/controllers/index.ts`
 - `<backend>/src/bootstrap/api.ts`
-- `<backend>/src/modules/<módulo>/controllers/test/recurso.integration.http`
+- `<backend>/src/modules/<módulo>/<agregado>/controllers/test/recurso.integration.http`
 
 Adapte esses caminhos à estrutura do projeto consumidor.
 

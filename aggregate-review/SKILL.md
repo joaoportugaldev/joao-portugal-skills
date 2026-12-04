@@ -19,7 +19,7 @@ Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado 
 
 ## Workflow
 
-1. Leia [skills-standards.md](../skills-standards.md), seções 4.2 a 4.9. Elas são a fonte das regras; esta skill não as redefine.
+1. Leia [skills-standards.md](../skills-standards.md), seções 4.1 a 4.10. Elas são a fonte das regras; esta skill não as redefine.
 2. Rode o script na raiz do projeto:
 
    ```bash
@@ -28,7 +28,7 @@ Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado 
 
    Quando a pasta do backend é dividida com outro agregado (os adaptadores de `item-pedido` dentro de `pedido/`, por exemplo), acrescente `--backend-match item-pedido`: só os arquivos cujo caminho contém esse trecho são verificados. Sem isso, os achados do outro agregado entram na conta. Confira no relatório se algum adaptador do agregado tem nome sem o trecho e ficou de fora.
 
-   Ele lista os achados por regra (`AR-01` a `AR-29`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída. Quando o pacote legado do projeto não tem `legacy` no nome, informe-o com `--legacy <pacote>`.
+   Ele lista os achados por regra (`AR-01` a `AR-30`), com arquivo e linha, e termina com código 1 quando há achados. Use `--json` para processar a saída. Quando o pacote legado do projeto não tem `legacy` no nome, informe-o com `--legacy <pacote>`.
 
    Para revisar o módulo inteiro, omita `--aggregate`:
 
@@ -37,6 +37,8 @@ Se o usuário não informar a pasta do backend, procure-a pelo nome do agregado 
    ```
 
    Nesse modo o script descobre os agregados (pastas com `model/` ou `use-case/`), verifica todos, percorre a pasta inteira do módulo no backend e confere o `package.json` do pacote. No fim ele mostra a contagem por agregado, os achados fora de agregado e as áreas que não pertencem a nenhum agregado (núcleo do módulo no domínio; integrações, eventos, filas e workers no backend). Sem `--backend`, ele usa `<backendAppPath>/src/modules/<módulo>` da configuração das skills.
+
+   Quando a pasta do agregado no backend usa um nome canônico diferente do nome no domínio, o projeto registra a correspondência em `backendAggregateFolders`, no `skills.config.json`. Confira se existe um ADR que sustente cada correspondência.
 3. Confira cada achado do script abrindo o arquivo. O script usa expressões regulares: descarte os falsos positivos e diga quais descartou e por quê.
 4. Faça as checagens de julgamento de [review-checklist.md](references/review-checklist.md). Elas cobrem o que o script não enxerga, como regra de negócio no lugar errado.
 5. Rode o build e os testes do pacote e, se houver, os testes de arquitetura do projeto. Uma revisão que só lê o código não prova que ele funciona.
@@ -56,7 +58,7 @@ Separe o que é divergência de regra escrita do que é opinião sua. Uma sugest
 ## Limites
 
 - A skill avalia aderência ao padrão, não corretude de negócio. Ela não substitui revisão de bugs nem testes.
-- Um agregado ainda no padrão antigo gera dezenas de achados. Nesse caso, resuma por regra e recomende a refatoração do agregado, em vez de listar linha por linha.
+- Um agregado ainda no padrão antigo gera dezenas de achados. Nesse caso, resuma por regra e recomende a refatoração (`aggregate-refactor` para um agregado, `module-refactor` para o módulo), em vez de listar linha por linha.
 - Quando uma regra de `skills-standards.md` parecer errada para o caso, relate o conflito. Não ignore a regra nem a reinterprete.
 
 ## References

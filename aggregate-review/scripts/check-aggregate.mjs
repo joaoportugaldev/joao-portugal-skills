@@ -42,10 +42,12 @@ const RULES = {
   'AR-27': { section: '4.10', title: 'Pasta vazia' },
   'AR-28': { section: '4.10', title: 'Domínio importa outro módulo' },
   'AR-29': { section: '4.10', title: 'Manifesto do pacote depende de outro módulo ou do legado' },
+  'AR-30': { section: '4.1', title: 'Estrutura de pastas do backend' },
 }
 
 const DOMAIN_FOLDERS = ['dto', 'enums', 'model', 'provider', 'service', 'use-case', 'mock']
 const BACKEND_SUFFIX = /\.(controller|util|mapper|types|provider|factory|worker|schema|middleware|queue)\.ts$|\.(repository|query)\.[a-z0-9-]+\.ts$|(^|\/)index\.ts$/
+const TECHNICAL_FOLDERS = ['config', 'controllers', 'db', 'middlewares', 'provider', 'providers', 'queries', 'queue', 'realtime', 'repositories', 'types', 'utils', 'workers']
 const READ_METHOD = /^(find|get|list|search|count|exists|has|buscar|listar|obter|consultar|contar|existe|possui|pesquisar)/i
 const DECLARATION = /^export\s+(?:default\s+)?(?:abstract\s+)?(interface|type|class|enum|const|function|async function)\s+(\w+)/
 
@@ -358,6 +360,42 @@ function listAggregates(srcRoot) {
   return { aggregates, others }
 }
 
+// AR-30: a pasta do agregado existe no backend, tem o nome dele e contém os adaptadores das portas dele.
+// `folderOf` devolve a pasta do agregado no backend: o mesmo caminho do domínio ou o nome canônico configurado.
+function checkBackendStructure(backendDir, srcRoot, aggregates, folderOf, rel) {
+  const owners = new Map()
+  for (const aggregate of aggregates) {
+    for (const file of walk(path.join(srcRoot, aggregate, 'provider'))) {
+      for (const { kind, name } of declarations(read(file).lines)) {
+        if (kind === 'interface') owners.set(name, [...(owners.get(name) ?? []), aggregate])
+      }
+    }
+  }
+  for (const file of walk(backendDir)) {
+    if (!/\.(repository|query)\./.test(path.basename(file))) continue
+    const inside = path.relative(backendDir, file).split(path.sep).join('/')
+    if (inside.startsWith('app/')) continue
+    const { text } = read(file)
+    const ports = [...text.matchAll(/\bimplements\s+([^{]+)\{/g)].flatMap(match => match[1].match(/\w+/g) ?? [])
+    const candidates = [...new Set(ports.flatMap(port => owners.get(port) ?? []))]
+    if (candidates.length === 0 || candidates.some(aggregate => inside.startsWith(`${folderOf(aggregate)}/`))) continue
+    const line = text.slice(0, text.search(/\bimplements\s/)).split('\n').length
+    add('AR-30', rel(file), line, `Implementa uma porta de "${candidates[0]}", mas está fora de ${rel(path.join(backendDir, folderOf(candidates[0])))}/.`)
+  }
+}
+
+function checkBackendLayers(backendDir, rel, isModuleRoot) {
+  const visit = (dir, depth) => {
+    for (const name of subfolders(dir)) {
+      const full = path.join(dir, name)
+      if (isModuleRoot && depth === 0 && TECHNICAL_FOLDERS.includes(name)) add('AR-30', rel(full), 1, `Pasta técnica "${name}" direto no módulo. Ela fica dentro da pasta do agregado, ou de app/ quando serve a vários.`)
+      if (['adapters', 'inbound', 'outbound'].includes(name)) add('AR-30', rel(full), 1, `Nível "${name}" não é usado. As pastas técnicas ficam direto na pasta do agregado.`)
+      else visit(full, depth + 1)
+    }
+  }
+  visit(backendDir, 0)
+}
+
 // Pastas do backend que não são de nenhum agregado: integrações externas, eventos, filas, workers.
 function listBackendAreas(backendDir, aggregates) {
   const areas = []
@@ -432,6 +470,11 @@ async function main() {
   }
   const adapterImports = { legacy: imports.legacy }
 
+  // Nome canônico da pasta no backend quando o domínio ainda usa o nome antigo (skills-standards 4.1).
+  const canonicalFolders = settings.backendAggregateFolders?.[values.module] ?? {}
+  const folderOf = aggregate => canonicalFolders[aggregate] ?? aggregate
+  const defaultBackend = settings.backendAppPath ? path.join(settings.backendAppPath, 'src', 'modules', values.module) : undefined
+
   let summary
   if (values.aggregate) {
     const srcDir = path.join(srcRoot, values.aggregate)
@@ -448,7 +491,12 @@ async function main() {
       const checked = checkBackend(backendDir, modelClasses, rel, match)
       if (checked === 0) throw new Error(`Nenhum arquivo de adaptador verificado em ${values.backend}. Confira --backend e --backend-match.`)
       checkImports(walk(backendDir).filter(file => !match || path.relative(backendDir, file).includes(match)), rel, adapterImports)
-      if (!match) checkEmptyFolders(backendDir, rel)
+      if (!match) {
+        checkEmptyFolders(backendDir, rel)
+        checkBackendLayers(backendDir, rel, false)
+      }
+      // A porta do agregado pode estar implementada em outra pasta: procura no módulo inteiro.
+      if (defaultBackend && fs.existsSync(path.resolve(defaultBackend))) checkBackendStructure(path.resolve(defaultBackend), srcRoot, [values.aggregate], folderOf, rel)
     }
   } else {
     // Módulo inteiro: todos os agregados, o que sobra fora deles e o manifesto do pacote.
@@ -465,14 +513,16 @@ async function main() {
     checkEmptyFolders(testRoot, rel)
     checkManifest(moduleDir, rel, imports)
 
-    const backend = values.backend ?? (settings.backendAppPath ? path.join(settings.backendAppPath, 'src', 'modules', values.module) : undefined)
+    const backend = values.backend ?? defaultBackend
     let backendAreas
     if (backend && fs.existsSync(path.resolve(backend))) {
       const backendDir = path.resolve(backend)
       checkBackend(backendDir, [...modelClasses], rel)
       checkImports(walk(backendDir), rel, adapterImports)
       checkEmptyFolders(backendDir, rel)
-      backendAreas = listBackendAreas(backendDir, aggregates)
+      checkBackendLayers(backendDir, rel, true)
+      checkBackendStructure(backendDir, srcRoot, aggregates, folderOf, rel)
+      backendAreas = listBackendAreas(backendDir, aggregates.map(folderOf))
     } else if (values.backend) {
       throw new Error(`Pasta do módulo no backend não encontrada: ${values.backend}`)
     }

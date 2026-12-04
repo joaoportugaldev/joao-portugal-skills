@@ -2,7 +2,8 @@
 
 ## Localização
 
-- Para um único módulo, use a pasta de providers da capacidade proprietária no backend conforme a estrutura local. Em uma estrutura nova, a referência arquitetural é `apps/backend/src/modules/<modulo>/<capacidade>/adapters/outbound/providers/`.
+- Para um único agregado, use `apps/backend/src/modules/<módulo>/<agregado>/providers/`.
+- Para vários agregados do mesmo módulo, use `apps/backend/src/modules/<módulo>/app/providers/`.
 - Para uma implementação reutilizada por módulos diferentes, use `apps/backend/src/shared/provider/`. O local compartilhado da implementação não transfere a propriedade das interfaces: cada módulo consumidor declara sua porta.
 - Se a pasta contiver várias implementações, mantenha `index.ts` para expor somente os adaptadores e factories usados pela composição ou por testes.
 

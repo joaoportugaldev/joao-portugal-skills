@@ -13,7 +13,7 @@ Implemente no backend uma capacidade definida por uma porta de saída do módulo
 ## Guidelines
 
 - Leia [backend-provider-pattern.md](references/backend-provider-pattern.md) antes de criar ou alterar uma implementação.
-- Escolha a pasta pela abrangência real: dentro da capacidade do módulo backend quando apenas ela usa o adaptador; em `apps/backend/src/shared/provider/` quando a implementação serve a mais de um módulo.
+- Escolha a pasta pela abrangência real: `providers/` do agregado quando só ele usa o adaptador; `app/providers/` do módulo quando vários agregados o usam; `apps/backend/src/shared/provider/` quando a implementação serve a mais de um módulo. A árvore completa está na seção 4.1 de `skills-standards.md`.
 - Nomeie o arquivo `<capacidade>-<tecnologia>.provider.ts` e a classe `<Capacidade><Tecnologia>Provider`. Use a capacidade da porta e termine o nome da classe em `Provider`.
 - Faça a classe cumprir as interfaces consumidoras por seus contratos públicos. Traduza erros e dados da tecnologia na implementação, sem vazar seus tipos para as portas.
 - Todo arquivo do adaptador tem sufixo de tipo. Um arquivo que só exporta funções auxiliares dos adaptadores (ler linhas, montar a página, extrair o ator da requisição) chama-se `<nome>.util.ts`. Não use nome sem sufixo (`paginacao-pedidos.ts`) nem só com a tecnologia (`paginacao-pedidos.knex.ts`).
@@ -33,4 +33,4 @@ Consulte [backend-provider-pattern.md](references/backend-provider-pattern.md) p
 
 ## Global Standards
 
-Siga [skills-standards.md](../skills-standards.md) e `docs/architecture.md` do projeto consumidor. Preserve nomes e caminhos legados em alterações pontuais, salvo migração solicitada.
+Siga [skills-standards.md](../skills-standards.md) e os ADRs do projeto consumidor. Preserve nomes e caminhos legados em alterações pontuais, salvo migração solicitada.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refatoração de módulo"
+  short_description: "Leve um módulo inteiro ao padrão, no domínio e no backend, um agregado por vez"
+  default_prompt: "Use $module-refactor para refatorar um módulo de negócio inteiro até passar na revisão do módulo."

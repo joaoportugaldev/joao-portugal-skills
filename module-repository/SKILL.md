@@ -13,10 +13,10 @@ Definir repositórios de módulo que exponham os comandos de persistência e, qu
 
 - Definir contrato em `modules/*/src/**/provider/*.repository.ts`, com uma única interface por arquivo. Tipos de entrada ou saída do contrato são DTOs em `dto/`.
 - Reutilizar bases de shared que exponham somente os métodos necessários, como `CreateRepository`. Não herdar de bases que trazem leituras além de `findById`.
-- Implementar em adapter de infraestrutura, em arquivo `<nome>.repository.<tecnologia>.ts` (ex.: `pedido.repository.knex.ts`), retornando `Result`.
+- Implementar em adapter de infraestrutura, em `db/` na pasta do agregado no backend, em arquivo `<nome>.repository.<tecnologia>.ts` (ex.: `pedido.repository.knex.ts`), retornando `Result`.
 - O que atravessa a porta é dado. Os comandos recebem um DTO e devolvem `Result<void>` ou o `Result` de um DTO; nenhum método recebe ou devolve a entidade. Quando o caso de uso precisa da entidade, ele carrega o estado com `findById` e a reconstrói com `Entidade.tryCreate(dto)`.
 - O DTO entregue a um comando de gravação é sempre produzido pela entidade (`Entidade.toDTO(entidade)`), nunca um objeto montado à mão no caso de uso.
-- Extrair o mapeamento explícito de persistência para `*.mapper.ts`, junto ao adaptador de banco. Usar `static toTable(dto)` para gerar a linha de escrita e `static toDTO(row)` para a leitura.
+- Extrair o mapeamento explícito de persistência para `*.mapper.ts`, também em `db/`. Usar `static toTable(dto)` para gerar a linha de escrita e `static toDTO(row)` para a leitura.
 - Não criar `toDomain`/`toDomainResult` no mapper: o adaptador não monta entidades.
 - Tratar falhas com `Result.fail(...)` e não vazar exceção no fluxo normal.
 - `findById(id)` é a única leitura permitida no contrato. Ela devolve `Result` do DTO principal do agregado (`<Entidade>DTO`, que estende as props da entidade) ou `null` e serve ao contexto de comando: o caso de uso que altera o agregado a usa para carregar o estado que vai validar e alterar. Ela faz parte do contrato padrão, com a implementação no backend e no dublê em memória, mesmo quando nenhum caso de uso a chama ainda: não a remover por falta de consumidor.

@@ -65,7 +65,84 @@ Exceptions are allowed when naming is imposed by framework/library:
 
 ## 4.1 Module structure
 
-Domain packages use per-feature folders with `dto/`, `model/`, `provider/`, and `use-case/`. Backend adapters live in the Nest app module (for example `*.prisma.ts`). Frontend modules use flat `data/` files (`*.api.ts`, `*.schema.ts`, `use-*.ts`) and `providers/` for session/state.
+This section is the only place that describes the folder tree. Each skill states only the folder of the piece it
+creates. Create only the folders that have files.
+
+Domain package:
+
+```text
+modules/<module>/src/
+├── <aggregate>/
+│   ├── model/        entities, value objects, constants and types of the model
+│   ├── dto/
+│   ├── enums/
+│   ├── provider/     ports: *.repository.ts, *.query.ts, *.provider.ts
+│   ├── service/      domain services
+│   ├── use-case/
+│   ├── mock/         in-memory doubles and builders
+│   └── index.ts
+├── app/              what serves several aggregates of the module, with the same subfolders
+├── testing/          testing entry point
+└── index.ts
+```
+
+Backend:
+
+```text
+<backend>/src/
+├── modules/<module>/
+│   ├── <aggregate>/
+│   │   ├── controllers/
+│   │   ├── db/           *.repository.<technology>.ts and *.mapper.ts
+│   │   ├── queries/      *.query.<technology>.ts
+│   │   ├── providers/    *.provider.ts and their factories
+│   │   ├── queue/
+│   │   ├── workers/
+│   │   ├── types/        rows and contracts private to the adapters
+│   │   └── index.ts
+│   ├── app/              adapters that serve several aggregates, with the same subfolders
+│   ├── services/         application services that coordinate several aggregates
+│   └── index.ts
+├── delivery/<client>/    entry points that belong to one client application, not to a business module
+└── shared/               adapters and helpers that serve several modules
+```
+
+- Every aggregate with backend adapters has its own folder, even when the module has a single aggregate.
+  Technical folders (`controllers/`, `db/`) are never placed directly under the module.
+- The backend folder has the same name and path as the aggregate in the domain package. Aggregates grouped in
+  the domain (`payment/refund`) are grouped the same way in the backend.
+- When an ADR of the project has already defined a new canonical name and the domain still uses the old one,
+  the backend folder may use the canonical name. Aggregates that the canonical model joins may share that folder.
+  The project records the mapping in `backendAggregateFolders`, in `skills.config.json`.
+- The technical folders sit directly under the aggregate. There is no `adapters/`, `inbound/` or `outbound/` level.
+- An adapter used by one aggregate stays in the folder of that aggregate. It moves to `app/` only when another
+  aggregate of the module uses it, and to `shared/` only when another module uses it.
+- Backend code that belongs to no aggregate, such as a large external integration, may have its own folder under
+  the module, named after its responsibility and with the same technical subfolders.
+
+Frontend:
+
+```text
+<frontend>/src/
+├── modules/<module>/
+│   ├── components/
+│   ├── constants/
+│   ├── contexts/
+│   ├── hooks/
+│   ├── pages/
+│   ├── services/
+│   ├── types/
+│   ├── utils/
+│   └── index.ts
+└── shared/               what does not belong to any module
+```
+
+- Organize the frontend by module. What belongs to a module stays in it; only what is independent of any
+  module goes to `shared/`.
+- A page or another composition surface may combine resources from several modules. Frontend modules do not need
+  the strict isolation of domain packages, but one module does not take over the business rules of another, and
+  they do not depend on each other in a cycle.
+- Mobile applications follow the same principles, adapted to their framework and its navigation structure.
 
 ## 4.2 One declaration per file
 
@@ -349,10 +426,10 @@ When editing any skill (`*/SKILL.md`):
 
 ## 6. Quick Examples
 
-- Backend controller: `apps/backend/src/modules/customer/customer.controller.ts`
-- Backend module: `apps/backend/src/modules/customer/customer.module.ts`
+- Backend controller: `apps/backend/src/modules/sales/customer/controllers/customer.controller.ts`
+- Backend repository: `apps/backend/src/modules/sales/customer/db/customer.repository.knex.ts`
 - Frontend component: `apps/frontend/src/modules/customer/components/customer-dashboard.component.tsx`
 - Frontend context: `apps/frontend/src/shared/context/shell.context.tsx`
 - Frontend hook: `apps/frontend/src/shared/hooks/shell.hook.ts`
-- Domain entity: `modules/customer/src/customer/model/customer.entity.ts`
-- Domain VO: `modules/customer/src/customer/model/customer-name.vo.ts`
+- Domain entity: `modules/sales/src/customer/model/customer.entity.ts`
+- Domain VO: `modules/sales/src/customer/model/customer-name.vo.ts`
